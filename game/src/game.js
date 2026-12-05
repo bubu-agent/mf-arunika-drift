@@ -4,7 +4,7 @@
 // Far Beacon. Canvas renders the sector; the DOM is the ship's console.
 
 const TAU = Math.PI * 2;
-const WORLD_R = 2150;               // playable radius around the star
+const WORLD_R = 1600;               // playable radius around the star
 const DAY_SECONDS = 20;             // one expedition day, in real seconds
 const MAX_DAYS = 160;
 const SCAN_TIME = 3.0;
@@ -22,19 +22,33 @@ const BIOMES = {
   verdant: { label: 'Verdant',  sky: ['#8fe3a0', '#3f9e5f', '#14532d'], spot: '#d2ffd9' },
 };
 
-// name, biome, orbit radius, body radius, fragment?, yields {ice, crystal, alloy, bio}, science
+// name, biome, orbit radius (game units — real AU order, compressed spacing),
+// body radius, fragment?, yields {ice, crystal, alloy, bio}, science,
+// then REAL catalog data: AU, period, size, equilibrium temperature, kind, fact.
+// Values: NASA Exoplanet Archive / discovery papers (see README table).
 const WORLD_DEFS = [
-  ['Segara',      'ocean',   296, 54, false, { ice: 22, crystal: 4,  alloy: 2,  bio: 31 }, 120],
-  ['Bayu',        'ice',     437, 44, false, { ice: 38, crystal: 9,  alloy: 0,  bio: 2  }, 110],
-  ['Pasir Kembar','desert',  593, 62, true,  { ice: 3,  crystal: 17, alloy: 12, bio: 0  }, 160],
-  ['Ambar',       'gas',     796, 96, false, { ice: 0,  crystal: 6,  alloy: 0,  bio: 14 }, 150],
-  ['Lembayung',   'violet',  967, 58, true,  { ice: 6,  crystal: 21, alloy: 3,  bio: 26 }, 190],
-  ['Karga',       'lava',   1108, 52, false, { ice: 0,  crystal: 12, alloy: 24, bio: 0  }, 170],
-  ['Ondin',       'ocean',  1248, 50, false, { ice: 18, crystal: 5,  alloy: 1,  bio: 29 }, 140],
-  ['Landasan',    'rocky',  1451, 48, false, { ice: 4,  crystal: 8,  alloy: 27, bio: 0  }, 150],
-  ['Duka',        'ice',    1607, 46, true,  { ice: 34, crystal: 11, alloy: 2,  bio: 3  }, 180],
-  ['Bara',        'desert', 1763, 56, true,  { ice: 2,  crystal: 19, alloy: 14, bio: 1  }, 185],
-  ['Mercu Jauh',  'verdant', 1934, 60, false, { ice: 9,  crystal: 7,  alloy: 5,  bio: 33 }, 200],
+  ['GJ 1214 b', 'ocean', 392, 52, false, { ice: 26, crystal: 4, alloy: 1, bio: 8 }, 130,
+    '0.0145', '1.58 d', '2.74 R\u2295 sub-Neptune', '547 K', 'Sub-Neptune', 'a water-rich world under thick haze, 48 ly away'],
+  ['Kepler-10b', 'lava', 411, 44, true, { ice: 0, crystal: 10, alloy: 26, bio: 0 }, 170,
+    '0.0167', '0.84 d', '1.47 R\u2295 rocky', '2,169 K', 'Lava world', 'the first rocky exoplanet found \u2014 its dayside is a lava ocean'],
+  ['TRAPPIST-1e', 'verdant', 488, 40, false, { ice: 10, crystal: 3, alloy: 4, bio: 24 }, 160,
+    '0.0293', '6.10 d', '0.92 R\u2295 Earth-size', '251 K', 'Habitable zone', 'the most Earth-like of the seven TRAPPIST-1 worlds, likely rocky with a compact atmosphere'],
+  ['HD 189733 b', 'gas', 497, 74, false, { ice: 0, crystal: 8, alloy: 0, bio: 4 }, 150,
+    '0.0313', '2.22 d', '1.14 R\u2643 hot Jupiter', '1,200 K', 'Hot Jupiter', 'deep blue, with molten glass raining sideways in 8,700 km/h winds', ['#4a7fc9', '#2c4f86', '#7fa8dd']],
+  ['Proxima Centauri b', 'rocky', 559, 42, true, { ice: 12, crystal: 5, alloy: 6, bio: 20 }, 180,
+    '0.0486', '11.19 d', '\u22651.07 M\u2295', '234 K', 'Habitable zone', 'the nearest exoplanet to Earth \u2014 4.25 ly \u2014 battered by its red dwarf\u2019s flares'],
+  ['51 Pegasi b', 'gas', 571, 80, false, { ice: 0, crystal: 6, alloy: 0, bio: 2 }, 140,
+    '0.0527', '4.23 d', '0.46 M\u2643 hot Jupiter', '1,250 K', 'Hot Jupiter', 'the first exoplanet found around a Sun-like star (1995, Nobel Prize 2019)'],
+  ['Kepler-138 d', 'ocean', 706, 50, false, { ice: 30, crystal: 5, alloy: 2, bio: 18 }, 175,
+    '0.1288', '23.09 d', '1.51 R\u2295 ocean world', '345 K', 'Ocean world', 'a global ocean world \u2014 water may be a large share of its whole mass (218 ly)'],
+  ['Kepler-186f', 'verdant', 943, 44, false, { ice: 14, crystal: 4, alloy: 3, bio: 22 }, 185,
+    '0.432', '130 d', '1.17 R\u2295 Earth-size', '208 K', 'Habitable zone', 'the first Earth-size planet found in another star\u2019s habitable zone'],
+  ['Kepler-16b', 'desert', 1077, 62, true, { ice: 16, crystal: 12, alloy: 8, bio: 0 }, 190,
+    '0.705', '229 d', '0.75 R\u2643 circumbinary', '200 K', 'Two suns', 'it orbits two stars \u2014 its sunsets are double, a real Tatooine'],
+  ['Kepler-452b', 'verdant', 1218, 44, false, { ice: 10, crystal: 7, alloy: 5, bio: 28 }, 200,
+    '1.046', '385 d', '1.63 R\u2295 super-Earth', '265 K', 'Habitable zone', 'Earth\u2019s older cousin \u2014 1,400 ly away, around a star 1.5 billion years older than the Sun'],
+  ['OGLE-2016-BLG-1195Lb', 'ice', 1330, 38, true, { ice: 38, crystal: 6, alloy: 2, bio: 0 }, 195,
+    '1.16', '\u22481,634 d (est.)', '1.43 M\u2295 ice Earth', 'deep freeze', 'Ice world', 'an Earth-mass ice planet found by microlensing, 12,750 ly away around an ultracool dwarf'],
 ];
 
 const state = {
@@ -76,34 +90,28 @@ const camera = { x: 0, y: 0 };
 const worlds = WORLD_DEFS.map((d, i) => ({
   name: d[0], biome: d[1], orbitR: d[2], radius: d[3], hasFragment: d[4],
   yields: d[5], scienceValue: d[6],
+  au: d[7], period: d[8], size: d[9], temp: d[10], kind: d[11], fact: d[12], tintSky: d[13] || null,
   angle: (i / WORLD_DEFS.length) * TAU + i * 1.37,
-  speed: 0.055 / Math.sqrt(d[2] / 296),
+  speed: 0.055 / Math.sqrt(d[2] / 442),
   x: 0, y: 0,
   scanned: false, harvested: false, fragmentTaken: false,
-  temp: '', grav: 0, moons: 0, hazard: 'low',
-}));
+}));;
 
-worlds.forEach((w, i) => {
-  const t = [-84, -168, 41, 96, 12, 287, -12, 33, -141, 178, 21][i];
-  w.temp = `${t}°C`;
-  w.grav = (0.3 + ((i * 37) % 14) / 10).toFixed(1) + 'g';
-  w.moons = (i * 7) % 4;
-  w.hazard = ['low', 'low', 'moderate', 'storms', 'spores', 'extreme heat', 'low', 'debris', 'blizzards', 'heat', 'low'][i];
-});
+
 
 
 // The dwarf belt: minor bodies between the majors — not part of the 11-world
 // chart, but they fill the Deep and carry their own names on the console.
 const MINOR_DEFS = [
-  ['Krikil', 'rocky', 360, 20], ['Luma', 'ice', 520, 17], ['Tembaga', 'desert', 700, 22],
-  ['Wiru', 'violet', 880, 18], ['Sela', 'ocean', 1030, 21], ['Nila', 'ice', 1180, 16],
-  ['Genta', 'rocky', 1360, 23], ['Rumba', 'desert', 1520, 19], ['Talo', 'ocean', 1690, 20],
-  ['Mire', 'lava', 1850, 17],
+  ['TRAPPIST-1b', 'rocky', 370, 19], ['Kepler-42b', 'lava', 396, 15], ['Kepler-42c', 'rocky', 424, 16],
+  ['TRAPPIST-1d', 'rocky', 470, 17], ['Kepler-42d', 'desert', 530, 15], ['TRAPPIST-1f', 'ice', 590, 20],
+  ['TRAPPIST-1g', 'ocean', 640, 21], ['Kepler-62c', 'desert', 668, 14], ['Kepler-11b', 'ocean', 724, 18],
+  ['Kepler-37b', 'rocky', 762, 13],
 ];
 const minors = MINOR_DEFS.map((d, i) => ({
   name: d[0], biome: d[1], orbitR: d[2], radius: d[3],
   angle: (i / MINOR_DEFS.length) * TAU + i * 2.13,
-  speed: 0.055 / Math.sqrt(d[2] / 296),
+  speed: 0.055 / Math.sqrt(d[2] / 442),
   x: 0, y: 0,
 }));
 
@@ -160,7 +168,7 @@ function worldPos(w, t) {
   const a = w.angle + t * w.speed * 0.016;
   return { x: Math.cos(a) * w.orbitR, y: Math.sin(a) * w.orbitR, a };
 }
-function sectorOf(w) { return w.orbitR < 900 ? 1 : w.orbitR < 1750 ? 2 : 3; }
+function sectorOf(w) { return w.orbitR < 640 ? 1 : w.orbitR < 1000 ? 2 : 3; }
 function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
 function nearestWorld() {
   let best = null, bd = Infinity;
@@ -196,8 +204,8 @@ function recoverFragment(w) {
   beep(660, 0.1); setTimeout(() => beep(990, 0.16), 100);
   log(`<span class="gold">Chart Fragment ${state.fragments}/4 recovered</span> at <b>${w.name}</b>.`);
   if (state.fragments >= 4) {
-    banner('✦ ALL FRAGMENTS RECOVERED', 'The Far Beacon at Mercu Jauh is awake — fly to the beacon and hold E to light it.');
-    log('<span class="gold">All fragments aboard.</span> The Far Beacon waits beyond Mercu Jauh.');
+    banner('✦ ALL FRAGMENTS RECOVERED', 'The Far Beacon beyond Kepler-452b is awake — fly to the beacon and hold E to light it.');
+    log('<span class="gold">All fragments aboard.</span> The Far Beacon waits beyond Kepler-452b.');
   } else {
     banner(`✦ CHART FRAGMENT ${state.fragments} OF 4 RECOVERED`, `${4 - state.fragments} signal${4 - state.fragments > 1 ? 's' : ''} still broadcasting in the Deep.`);
   }
@@ -261,7 +269,7 @@ function update(dt) {
   for (const w of worlds) { const p = worldPos(w, simT); w.x = p.x; w.y = p.y; }
   for (const m of minors) { const p = worldPos(m, simT); m.x = p.x; m.y = p.y; }
   const ba = 4.42 + simT * 0.004;
-  beacon.x = Math.cos(ba) * 2050; beacon.y = Math.sin(ba) * 2050;
+  beacon.x = Math.cos(ba) * 1470; beacon.y = Math.sin(ba) * 1470;
 
   // flight
   const k = state.keys;
@@ -358,8 +366,9 @@ addEventListener('resize', resize); resize();
 
 function drawPlanetShape(c, w, x, y, r) {
   const b = BIOMES[w.biome];
+  const sky = w.tintSky || b.sky;
   const g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.2, x, y, r);
-  g.addColorStop(0, b.sky[0]); g.addColorStop(0.55, b.sky[1]); g.addColorStop(1, b.sky[2]);
+  g.addColorStop(0, sky[0]); g.addColorStop(0.55, sky[1]); g.addColorStop(1, sky[2]);
   c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = g; c.fill();
   c.save();
   c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip();
@@ -487,12 +496,6 @@ function render() {
       ctx.setLineDash([]);
     }
     drawPlanetShape(ctx, w, x, y, r);
-    for (let mi = 0; mi < w.moons; mi++) {
-      const ma = simT * (0.25 + mi * 0.09) + mi * 2.1 + w.orbitR;
-      const mx = x + Math.cos(ma) * (r + 13 + mi * 9), my = y + Math.sin(ma) * (r + 13 + mi * 9) * 0.82;
-      ctx.fillStyle = 'rgba(196,206,216,.9)';
-      ctx.beginPath(); ctx.arc(mx, my, Math.max(2, 3.4 * scale), 0, TAU); ctx.fill();
-    }
     if (w.hasFragment && !w.fragmentTaken) {
       ctx.fillStyle = '#ffd97a';
       ctx.font = `${Math.max(13, 15 * scale)}px sans-serif`; ctx.textAlign = 'center';
@@ -606,8 +609,8 @@ function syncHUD() {
   const sector = sectorOf(nearestWorld().world || worlds[0]);
   $('obj-sector').textContent = `SECTOR ${sector} OF 3`;
   $('obj-title').textContent = state.fragments >= 4
-    ? 'Light the Far Beacon beyond Mercu Jauh.'
-    : 'Recover 4 Chart Fragments, then light the Far Beacon at Falkreath.';
+    ? 'Light the Far Beacon beyond Kepler-452b.'
+    : 'Recover 4 Chart Fragments, then light the Far Beacon beyond Kepler-452b.';
   $('obj-sub').textContent = `The Shattered Deep · ${charted}/11 charted (${Math.round(charted / 11 * 100)}%) · Day ${Math.floor(state.day)}/${MAX_DAYS}`;
   $('obj-bar').style.width = `${(state.fragments / 4) * 100}%`;
   $('obj-left').textContent = `Fragments ${state.fragments}/4`;
@@ -617,12 +620,11 @@ function syncHUD() {
   const { world: w, d } = nearestWorld();
   if (w) {
     $('w-name').textContent = w.name;
-    $('w-dist').textContent = `${(Math.max(0, d - w.radius) / 400).toFixed(2)} AU`;
-    const tags = [`<span class="tag">${BIOMES[w.biome].label} world</span>`];
+    $('w-dist').textContent = `${w.au} AU ORBIT`;
+    const tags = [`<span class="tag">${w.kind}</span>`, `<span class="tag">${w.size}</span>`];
     if (w.hasFragment && !w.fragmentTaken) tags.push('<span class="tag hot">✦ Fragment signal</span>');
     if (w.scanned) tags.push('<span class="tag ok">✓ Scanned</span>');
     else tags.push('<span class="tag">unscanned</span>');
-    if (w.hazard === 'extreme heat' || w.hazard === 'blizzards') tags.push('<span class="tag danger">⚠ ' + w.hazard + '</span>');
     $('w-tags').innerHTML = tags.join('');
     const y = w.yields;
     $('w-yields').innerHTML = w.scanned
@@ -632,7 +634,7 @@ function syncHUD() {
          <tr><td>Bio — science</td><td>${y.bio} <span class="unit">units</span></td></tr>`
       : `<tr><td>Ice — fuel</td><td>?</td></tr><tr><td>Crystal — cr</td><td>?</td></tr>
          <tr><td>Alloy — hull</td><td>?</td></tr><tr><td>Bio — science</td><td>?</td></tr>`;
-    $('w-stats').textContent = `${w.temp} · ${w.grav} · ${w.moons} moon(s) · hazard ${w.hazard} · ${w.harvested ? 'harvested' : 'landable'}`;
+    $('w-stats').textContent = `${w.au} AU · year ${w.period} · Teq ${w.temp} · ${w.fact}${w.harvested ? ' · harvested' : ''}`;
     const inR = d < scanRange(w);
     let action = 'Out of scanner range', key = 'E';
     if (inR && !w.scanned) action = state.scanProgress > 0 ? `Scanning… ${Math.floor(state.scanProgress * 100)}%` : 'Hold E to Scan — in scanner range';
@@ -672,8 +674,8 @@ function launch() {
   state.started = true;
   hideModals();
   beep(740, 0.1); setTimeout(() => beep(1108, 0.12), 110);
-  log('Expedition launched. <b>11 worlds</b> turning around Arunika — 4 of them carry Chart Fragments.');
-  banner('✦ EXPEDITION UNDERWAY', 'Scan worlds with E. Pasir Kembar, in the inner Deep, is already whispering a fragment signal.');
+  log('Expedition launched. <b>11 real exoplanets</b> on the board — 4 of them carry Chart Fragments.');
+  banner('✦ EXPEDITION UNDERWAY', 'Scan worlds with E. Kepler-10b, the lava world, is already whispering a fragment signal.');
 }
 $('btn-launch').addEventListener('click', launch);
 $('btn-chart').addEventListener('click', () => state.started && openChart());
@@ -690,12 +692,12 @@ function seedMidGame() {
   state.fuel = 64; state.o2 = 78; state.hull = 86; state.fragments = 2;
   for (const w of worlds) { const p = worldPos(w, simT); w.x = p.x; w.y = p.y; }
   for (const m of minors) { const p = worldPos(m, simT); m.x = p.x; m.y = p.y; }
-  const chartedNames = ['Segara', 'Bayu', 'Pasir Kembar', 'Ambar'];
+  const chartedNames = ['GJ 1214 b', 'Kepler-10b', 'TRAPPIST-1e', 'HD 189733 b', 'Proxima Centauri b'];
   for (const w of worlds) if (chartedNames.includes(w.name)) { w.scanned = true; if (w.hasFragment) w.fragmentTaken = true; }
-  worlds.find(w => w.name === 'Segara').harvested = true;
-  log('World charted: <b>Ambar</b> — Gas giant. +150 science.');
-  log('Harvested <b>Segara</b>: ice +22, crystal +4, bio +31.');
-  log('<span class="gold">Chart Fragment 2/4 recovered</span> at <b>Pasir Kembar</b>.');
+  worlds.find(w => w.name === 'GJ 1214 b').harvested = true;
+  log('World charted: <b>HD 189733 b</b> — hot Jupiter. +150 science.');
+  log('Harvested <b>GJ 1214 b</b>: ice +26, crystal +4, bio +8.');
+  log('<span class="gold">Chart Fragment 2/4 recovered</span> at <b>Proxima Centauri b</b>.');
 }
 function placeWorld(w, x, y) {
   // set the world's orbital angle so it sits at (x, y) at the current simT
@@ -709,28 +711,28 @@ if (shot) {
   seedMidGame();
   hideModals();
   state.frozen = true;
-  const target = worlds.find(w => w.name === 'Lembayung');
+  const target = worlds.find(w => w.name === 'Kepler-16b');
   if (shot === 'console') {
     state.zoom = 2300;
     placeWorld(target, 1330, -470);
-    placeWorld(worlds.find(w => w.name === 'Ambar'), 560, -700);
-    placeWorld(worlds.find(w => w.name === 'Pasir Kembar'), 730, -140);
-    placeWorld(worlds.find(w => w.name === 'Segara'), 1080, 40);
-    placeWorld(worlds.find(w => w.name === 'Ondin'), 240, -520);
+    placeWorld(worlds.find(w => w.name === 'HD 189733 b'), 560, -700);
+    placeWorld(worlds.find(w => w.name === 'TRAPPIST-1e'), 730, -140);
+    placeWorld(worlds.find(w => w.name === 'Proxima Centauri b'), 1080, 40);
+    placeWorld(worlds.find(w => w.name === 'Kepler-138 d'), 240, -520);
     ship.x = 1130; ship.y = -410; ship.angle = 0.5; ship.thrusting = true;
     camera.x = ship.x; camera.y = ship.y;
     state.scanTarget = target; state.scanProgress = 0.62;
     pirates[0].x = 1500; pirates[0].y = -620; pirates[0].vx = -40; pirates[0].vy = -18;
-    banner('✦ FRAGMENT SIGNAL DETECTED — LEMBAYUNG', 'Fungal world — finish the scan to recover fragment 3 of 4 · pirate closing astern', 9999);
-    log('Pirate wake detected astern of <b>Lembayung</b>.');
+    banner('✦ FRAGMENT SIGNAL DETECTED — KEPLER-16B', 'Circumbinary world — finish the scan to recover fragment 3 of 4 · pirate closing astern', 9999);
+    log('Pirate wake detected astern of <b>Kepler-16b</b>.');
   } else if (shot === 'world') {
     target.scanned = true; target.fragmentTaken = true;
     state.fragments = 3; state.science += 190; state.score = 6457;
-    placeWorld(worlds.find(w => w.name === 'Ambar'), target.x - 760, target.y - 420);
+    placeWorld(worlds.find(w => w.name === 'HD 189733 b'), target.x - 760, target.y - 420);
     ship.x = target.x + 170; ship.y = target.y - 80; ship.angle = 2.6;
     camera.x = ship.x; camera.y = ship.y;
-    banner('✦ CHART FRAGMENT RECOVERED — 3 OF 4', 'Lembayung yields its fragment. One signal remains, far out at Duka.', 9999);
-    log('<span class="gold">Chart Fragment 3/4 recovered</span> at <b>Lembayung</b>.');
+    banner('✦ CHART FRAGMENT RECOVERED — 3 OF 4', 'Kepler-16b yields its fragment. One signal remains, far out at OGLE-2016-BLG-1195Lb.', 9999);
+    log('<span class="gold">Chart Fragment 3/4 recovered</span> at <b>Kepler-16b</b>.');
   } else if (shot === 'chart') {
     ship.x = target.x - 300; ship.y = target.y + 200; camera.x = ship.x; camera.y = ship.y;
     openChart();
@@ -738,7 +740,7 @@ if (shot) {
     state.fragments = 4; state.score = 9241; state.science = 1180; state.day = 118;
     for (const w of worlds) w.scanned = true;
     const ba = 4.42 + simT * 0.004;
-    beacon.x = Math.cos(ba) * 2050; beacon.y = Math.sin(ba) * 2050;
+    beacon.x = Math.cos(ba) * 1470; beacon.y = Math.sin(ba) * 1470;
     ship.x = beacon.x - 120; ship.y = beacon.y + 60; ship.angle = 0.3;
     camera.x = ship.x; camera.y = ship.y;
     endGame(true);
