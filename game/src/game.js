@@ -4,7 +4,7 @@
 // Far Beacon. Canvas renders the sector; the DOM is the ship's console.
 
 const TAU = Math.PI * 2;
-const WORLD_R = 2700;               // playable radius around the star
+const WORLD_R = 2150;               // playable radius around the star
 const DAY_SECONDS = 20;             // one expedition day, in real seconds
 const MAX_DAYS = 160;
 const SCAN_TIME = 3.0;
@@ -24,17 +24,17 @@ const BIOMES = {
 
 // name, biome, orbit radius, body radius, fragment?, yields {ice, crystal, alloy, bio}, science
 const WORLD_DEFS = [
-  ['Segara',      'ocean',   380, 54, false, { ice: 22, crystal: 4,  alloy: 2,  bio: 31 }, 120],
-  ['Bayu',        'ice',     560, 44, false, { ice: 38, crystal: 9,  alloy: 0,  bio: 2  }, 110],
-  ['Pasir Kembar','desert',  760, 62, true,  { ice: 3,  crystal: 17, alloy: 12, bio: 0  }, 160],
-  ['Ambar',       'gas',    1020, 96, false, { ice: 0,  crystal: 6,  alloy: 0,  bio: 14 }, 150],
-  ['Lembayung',   'violet', 1240, 58, true,  { ice: 6,  crystal: 21, alloy: 3,  bio: 26 }, 190],
-  ['Karga',       'lava',   1420, 52, false, { ice: 0,  crystal: 12, alloy: 24, bio: 0  }, 170],
-  ['Ondin',       'ocean',  1600, 50, false, { ice: 18, crystal: 5,  alloy: 1,  bio: 29 }, 140],
-  ['Landasan',    'rocky',  1860, 48, false, { ice: 4,  crystal: 8,  alloy: 27, bio: 0  }, 150],
-  ['Duka',        'ice',    2060, 46, true,  { ice: 34, crystal: 11, alloy: 2,  bio: 3  }, 180],
-  ['Bara',        'desert', 2260, 56, true,  { ice: 2,  crystal: 19, alloy: 14, bio: 1  }, 185],
-  ['Mercu Jauh',  'verdant', 2480, 60, false, { ice: 9,  crystal: 7,  alloy: 5,  bio: 33 }, 200],
+  ['Segara',      'ocean',   296, 54, false, { ice: 22, crystal: 4,  alloy: 2,  bio: 31 }, 120],
+  ['Bayu',        'ice',     437, 44, false, { ice: 38, crystal: 9,  alloy: 0,  bio: 2  }, 110],
+  ['Pasir Kembar','desert',  593, 62, true,  { ice: 3,  crystal: 17, alloy: 12, bio: 0  }, 160],
+  ['Ambar',       'gas',     796, 96, false, { ice: 0,  crystal: 6,  alloy: 0,  bio: 14 }, 150],
+  ['Lembayung',   'violet',  967, 58, true,  { ice: 6,  crystal: 21, alloy: 3,  bio: 26 }, 190],
+  ['Karga',       'lava',   1108, 52, false, { ice: 0,  crystal: 12, alloy: 24, bio: 0  }, 170],
+  ['Ondin',       'ocean',  1248, 50, false, { ice: 18, crystal: 5,  alloy: 1,  bio: 29 }, 140],
+  ['Landasan',    'rocky',  1451, 48, false, { ice: 4,  crystal: 8,  alloy: 27, bio: 0  }, 150],
+  ['Duka',        'ice',    1607, 46, true,  { ice: 34, crystal: 11, alloy: 2,  bio: 3  }, 180],
+  ['Bara',        'desert', 1763, 56, true,  { ice: 2,  crystal: 19, alloy: 14, bio: 1  }, 185],
+  ['Mercu Jauh',  'verdant', 1934, 60, false, { ice: 9,  crystal: 7,  alloy: 5,  bio: 33 }, 200],
 ];
 
 const state = {
@@ -58,7 +58,7 @@ const state = {
   bannerUntil: 0,
   sound: true,
   chartOpen: false,
-  zoom: 1560,
+  zoom: 1750,
   frozen: false,
   keys: {},
 };
@@ -77,7 +77,7 @@ const worlds = WORLD_DEFS.map((d, i) => ({
   name: d[0], biome: d[1], orbitR: d[2], radius: d[3], hasFragment: d[4],
   yields: d[5], scienceValue: d[6],
   angle: (i / WORLD_DEFS.length) * TAU + i * 1.37,
-  speed: 0.055 / Math.sqrt(d[2] / 380),
+  speed: 0.055 / Math.sqrt(d[2] / 296),
   x: 0, y: 0,
   scanned: false, harvested: false, fragmentTaken: false,
   temp: '', grav: 0, moons: 0, hazard: 'low',
@@ -91,6 +91,22 @@ worlds.forEach((w, i) => {
   w.hazard = ['low', 'low', 'moderate', 'storms', 'spores', 'extreme heat', 'low', 'debris', 'blizzards', 'heat', 'low'][i];
 });
 
+
+// The dwarf belt: minor bodies between the majors — not part of the 11-world
+// chart, but they fill the Deep and carry their own names on the console.
+const MINOR_DEFS = [
+  ['Krikil', 'rocky', 360, 20], ['Luma', 'ice', 520, 17], ['Tembaga', 'desert', 700, 22],
+  ['Wiru', 'violet', 880, 18], ['Sela', 'ocean', 1030, 21], ['Nila', 'ice', 1180, 16],
+  ['Genta', 'rocky', 1360, 23], ['Rumba', 'desert', 1520, 19], ['Talo', 'ocean', 1690, 20],
+  ['Mire', 'lava', 1850, 17],
+];
+const minors = MINOR_DEFS.map((d, i) => ({
+  name: d[0], biome: d[1], orbitR: d[2], radius: d[3],
+  angle: (i / MINOR_DEFS.length) * TAU + i * 2.13,
+  speed: 0.055 / Math.sqrt(d[2] / 296),
+  x: 0, y: 0,
+}));
+
 const beacon = { x: 0, y: 0, angle: 0, lit: false };
 const pirates = [
   { x: 900, y: -700, vx: 0, vy: 0, stun: 0 },
@@ -98,12 +114,12 @@ const pirates = [
 ];
 const particles = [];
 const stars = [];
-for (let i = 0; i < 420; i++) {
+for (let i = 0; i < 650; i++) {
   stars.push({ x: (Math.random() - 0.5) * 6400, y: (Math.random() - 0.5) * 6400, r: Math.random() * 1.6 + 0.4, p: Math.random() * 0.5 + 0.15 });
 }
 const asteroids = [];
-for (let i = 0; i < 90; i++) {
-  const a = Math.random() * TAU, r = 200 + Math.random() * 2400;
+for (let i = 0; i < 170; i++) {
+  const a = Math.random() * TAU, r = 200 + Math.random() * 1900;
   asteroids.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, s: 4 + Math.random() * 13, rot: Math.random() * TAU });
 }
 
@@ -243,8 +259,9 @@ function update(dt) {
   simT += dt;
 
   for (const w of worlds) { const p = worldPos(w, simT); w.x = p.x; w.y = p.y; }
+  for (const m of minors) { const p = worldPos(m, simT); m.x = p.x; m.y = p.y; }
   const ba = 4.42 + simT * 0.004;
-  beacon.x = Math.cos(ba) * 2620; beacon.y = Math.sin(ba) * 2620;
+  beacon.x = Math.cos(ba) * 2050; beacon.y = Math.sin(ba) * 2050;
 
   // flight
   const k = state.keys;
@@ -437,6 +454,27 @@ function render() {
     if (state.beaconProgress > 0) ringProgress(bx, by, 44 * scale, state.beaconProgress, '#ffd97a');
   }
 
+
+  // asteroid belt rings (dense dust bands between the sectors)
+  ctx.fillStyle = 'rgba(168,152,132,.5)';
+  for (let i = 0; i < 210; i++) {
+    const band = i % 2 === 0 ? 700 : 1330;
+    const a = i * 2.39996, r = band + ((i * 53) % 90) - 45;
+    const bx = X(Math.cos(a) * r), by = Y(Math.sin(a) * r);
+    if (bx < -10 || bx > W + 10 || by < -10 || by > H + 10) continue;
+    ctx.fillRect(bx, by, 2.2, 2.2);
+  }
+
+  // dwarf belt worlds
+  for (const m of minors) {
+    const x = X(m.x), y = Y(m.y), r = m.radius * scale;
+    if (x < -80 || x > W + 80 || y < -80 || y > H + 80) continue;
+    drawPlanetShape(ctx, m, x, y, r);
+    ctx.fillStyle = 'rgba(178,205,228,.72)';
+    ctx.font = `600 ${Math.max(9, 10.5 * scale)}px sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText(m.name, x, y + r + 13 * scale + 4);
+  }
+
   // worlds
   const { world: nw } = nearestWorld();
   for (const w of worlds) {
@@ -449,6 +487,12 @@ function render() {
       ctx.setLineDash([]);
     }
     drawPlanetShape(ctx, w, x, y, r);
+    for (let mi = 0; mi < w.moons; mi++) {
+      const ma = simT * (0.25 + mi * 0.09) + mi * 2.1 + w.orbitR;
+      const mx = x + Math.cos(ma) * (r + 13 + mi * 9), my = y + Math.sin(ma) * (r + 13 + mi * 9) * 0.82;
+      ctx.fillStyle = 'rgba(196,206,216,.9)';
+      ctx.beginPath(); ctx.arc(mx, my, Math.max(2, 3.4 * scale), 0, TAU); ctx.fill();
+    }
     if (w.hasFragment && !w.fragmentTaken) {
       ctx.fillStyle = '#ffd97a';
       ctx.font = `${Math.max(13, 15 * scale)}px sans-serif`; ctx.textAlign = 'center';
@@ -645,6 +689,7 @@ function seedMidGame() {
   state.day = 47; state.score = 5957; state.science = 214; state.credits = 286;
   state.fuel = 64; state.o2 = 78; state.hull = 86; state.fragments = 2;
   for (const w of worlds) { const p = worldPos(w, simT); w.x = p.x; w.y = p.y; }
+  for (const m of minors) { const p = worldPos(m, simT); m.x = p.x; m.y = p.y; }
   const chartedNames = ['Segara', 'Bayu', 'Pasir Kembar', 'Ambar'];
   for (const w of worlds) if (chartedNames.includes(w.name)) { w.scanned = true; if (w.hasFragment) w.fragmentTaken = true; }
   worlds.find(w => w.name === 'Segara').harvested = true;
@@ -666,11 +711,12 @@ if (shot) {
   state.frozen = true;
   const target = worlds.find(w => w.name === 'Lembayung');
   if (shot === 'console') {
-    state.zoom = 2050;
+    state.zoom = 2300;
     placeWorld(target, 1330, -470);
     placeWorld(worlds.find(w => w.name === 'Ambar'), 560, -700);
     placeWorld(worlds.find(w => w.name === 'Pasir Kembar'), 730, -140);
-    placeWorld(worlds.find(w => w.name === 'Karga'), 1990, -120);
+    placeWorld(worlds.find(w => w.name === 'Segara'), 1080, 40);
+    placeWorld(worlds.find(w => w.name === 'Ondin'), 240, -520);
     ship.x = 1130; ship.y = -410; ship.angle = 0.5; ship.thrusting = true;
     camera.x = ship.x; camera.y = ship.y;
     state.scanTarget = target; state.scanProgress = 0.62;
@@ -692,7 +738,7 @@ if (shot) {
     state.fragments = 4; state.score = 9241; state.science = 1180; state.day = 118;
     for (const w of worlds) w.scanned = true;
     const ba = 4.42 + simT * 0.004;
-    beacon.x = Math.cos(ba) * 2620; beacon.y = Math.sin(ba) * 2620;
+    beacon.x = Math.cos(ba) * 2050; beacon.y = Math.sin(ba) * 2050;
     ship.x = beacon.x - 120; ship.y = beacon.y + 60; ship.angle = 0.3;
     camera.x = ship.x; camera.y = ship.y;
     endGame(true);

@@ -21,6 +21,9 @@ What is actually in the game:
   Arunika at its own Keplerian pace — inner worlds sweep, outer worlds crawl —
   each with a biome (ocean, ice, desert, gas giant, fungal, lava, rocky,
   verdant), temperature, gravity, moons, hazards and its own resource yields.
+  Between them turns a **dwarf belt of ten named minor bodies** (Krikil, Luma,
+  Tembaga, Wiru, Sela, Nila, Genta, Rumba, Talo, Mire), two dusty asteroid
+  belt rings, and the moons of the majors — the Deep is crowded, not empty.
 - **A real survey loop.** Hold **E** in scanner range to chart a world and
   reveal its yields; **F** harvests ice into fuel, bio-mass into oxygen, alloy
   into hull repairs and crystal into credits; fragment worlds ask for a second,
