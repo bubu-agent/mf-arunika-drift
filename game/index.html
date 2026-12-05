@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARUNIKA DRIFT — a space exploration game</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<canvas id="space"></canvas>
+
+<!-- top console bar -->
+<header id="topbar">
+  <div id="brand">
+    <div class="name"><span class="star">✦</span> ARUNIKA DRIFT</div>
+    <div class="sub">SURVEY CONSOLE · SV ARUNIKA</div>
+  </div>
+  <div class="chip" id="chip-fuel"><span class="k">⛽ FUEL</span><span class="v" id="c-fuel">64</span></div>
+  <div class="chip" id="chip-o2"><span class="k">O₂</span><span class="v" id="c-o2">78</span></div>
+  <div class="chip" id="chip-hull"><span class="k">♥ HULL</span><span class="v" id="c-hull">86<small>%</small></span></div>
+  <div class="chip"><span class="k">⬢ CREDITS</span><span class="v" id="c-credits">286 <small>cr</small></span></div>
+  <div class="chip"><span class="k">◎ SCIENCE</span><span class="v" id="c-science">214</span></div>
+  <div class="chip"><span class="k">✦ FRAGMENTS</span><span class="v" id="c-frag">2<small>/4</small></span></div>
+  <div class="chip"><span class="k">☀ DAY</span><span class="v" id="c-day">47<small>/160</small></span></div>
+  <div class="chip"><span class="k">★ SCORE</span><span class="v" id="c-score">5,957</span></div>
+  <div class="spacer"></div>
+</header>
+
+<!-- event banner -->
+<div id="banner" class="hidden">
+  <div class="b-title" id="banner-title">✦ FRAGMENT SIGNAL DETECTED</div>
+  <div class="b-sub" id="banner-sub">Verdant world — finish the scan to recover the fragment.</div>
+</div>
+
+<!-- right rail -->
+<aside id="rail">
+  <section class="panel" id="objective">
+    <h3>◆ OBJECTIVE <span class="r" id="obj-sector">SECTOR 2 OF 3</span></h3>
+    <div class="obj-title" id="obj-title">Recover 4 Chart Fragments, then light the Far Beacon at Falkreath.</div>
+    <div class="obj-sub" id="obj-sub">The Shattered Deep · 4/11 charted (36%) · Day 47/160</div>
+    <div class="progress"><div id="obj-bar" style="width:36%"></div></div>
+    <div class="obj-meta"><span id="obj-left">Fragments 2/4</span><span id="obj-right">Beacon: unlit</span></div>
+  </section>
+
+  <section class="panel" id="systems">
+    <h3>▲ SV ARUNIKA — SHIP SYSTEMS</h3>
+    <div class="sysrow"><span class="k">Fuel</span><div class="bar"><div id="s-fuel" class="fill-fuel" style="width:64%"></div></div><span class="n" id="s-fuel-n">64 / 100</span></div>
+    <div class="sysrow"><span class="k">Oxygen</span><div class="bar"><div id="s-o2" class="fill-o2" style="width:78%"></div></div><span class="n" id="s-o2-n">78 / 100</span></div>
+    <div class="sysrow"><span class="k">Hull</span><div class="bar"><div id="s-hull" class="fill-hull" style="width:86%"></div></div><span class="n" id="s-hull-n">86 / 100</span></div>
+    <div class="fit">Fitted: <b>Deep Scanner</b> · <b>Ice Siphon</b> · <b>Pulse Array</b></div>
+  </section>
+
+  <section class="panel" id="world">
+    <h3>◎ NEAREST WORLD <span class="r" id="w-dist">0.42 AU</span></h3>
+    <div class="w-name" id="w-name">Dorsal I</div>
+    <div class="w-tags" id="w-tags"></div>
+    <table class="yields" id="w-yields"></table>
+    <div class="w-stats" id="w-stats"></div>
+    <div class="w-action" id="w-action"><span class="key">E</span><span id="w-action-t">Hold E to Scan</span><span id="w-action-r" style="float:right">in scanner range</span></div>
+  </section>
+
+  <section class="panel" id="chartwrap">
+    <h3>✛ SECTOR CHART <span class="r" id="chart-pct">36% CHARTED</span></h3>
+    <canvas id="chart" width="324" height="118"></canvas>
+  </section>
+
+  <section class="panel" id="log">
+    <h3>▤ DISCOVERY LOG</h3>
+    <div id="log-entries"></div>
+  </section>
+
+  <div class="railbtns">
+    <button id="btn-chart">Star Chart <span class="key">M</span></button>
+    <button id="btn-sound">♪ Sound: <span id="sound-state">On</span></button>
+    <button id="btn-new">↻ New Expedition</button>
+  </div>
+</aside>
+
+<!-- bottom-left controls -->
+<footer id="controls">
+  <span><span class="key">W A S D</span>thrust</span>
+  <span><span class="key">Shift</span>boost</span>
+  <span><span class="key">Space</span>brake</span>
+  <span><span class="key">E</span>scan / recover</span>
+  <span><span class="key">F</span>harvest</span>
+  <span><span class="key">Q</span>pulse</span>
+  <span><span class="key">M</span>chart</span>
+</footer>
+
+<!-- modals -->
+<div id="modal-veil" class="hidden">
+  <div class="modal hidden" id="briefing-modal">
+    <h2><span class="star">✦</span> ARUNIKA DRIFT</h2>
+    <div class="m-sub">SURVEY CONSOLE · SV ARUNIKA · THE SHATTERED DEEP</div>
+    <p>The Deep's star charts were torn apart a century ago. Four <b>Chart Fragments</b> still
+    broadcast from the worlds that hold them — recover all four, cross the Deep, and light the
+    <b>Far Beacon at Falkreath</b> so the fleet can follow you home.</p>
+    <div class="cols">
+      <div>
+        <h4>SURVEY</h4>
+        <ul>
+          <li><b>11 worlds</b> in 3 sectors, all really orbiting</li>
+          <li><b>Hold E</b> in range to scan a world</li>
+          <li><b>F</b> harvests ice, crystal, alloy &amp; bio-mass</li>
+          <li>Scanned worlds pay out <b>science</b> and reveal yields</li>
+        </ul>
+      </div>
+      <div>
+        <h4>SURVIVE</h4>
+        <ul>
+          <li>Fuel, oxygen and hull all drain — ice is fuel</li>
+          <li><b>Drift pirates</b> ride your wake: <b>Q</b> pulses them off</li>
+          <li>Charted worlds raise your score and the chart %</li>
+          <li><b>160 days</b> before the window closes</li>
+        </ul>
+      </div>
+    </div>
+    <button class="cta" id="btn-launch">▶ &nbsp;Launch Expedition</button>
+    <div class="fineprint">Keyboard + mouse · plays fully offline · progress is the voyage itself</div>
+  </div>
+
+  <div class="modal hidden" id="chart-modal">
+    <h2>✛ STAR CHART</h2>
+    <div class="m-sub" id="chart-modal-sub">THE SHATTERED DEEP · 36% CHARTED</div>
+    <canvas id="bigchart" width="568" height="340"></canvas>
+    <div class="fineprint" id="chart-modal-list"></div>
+    <button class="cta" id="btn-close-chart">Close Chart</button>
+  </div>
+
+  <div class="modal hidden" id="end-modal">
+    <h2 id="end-title"><span class="star">✦</span> THE FAR BEACON BURNS</h2>
+    <div class="m-sub" id="end-sub">FINAL TRANSMISSION · LEGENDARY CARTOGRAPHER</div>
+    <p id="end-text">All four Chart Fragments recovered. The beacon is lit, the Deep is charted,
+    and the fleet has its road home.</p>
+    <div class="statgrid">
+      <div class="cell"><div class="k">SCORE</div><div class="v" id="end-score">0</div></div>
+      <div class="cell"><div class="k">WORLDS CHARTED</div><div class="v" id="end-worlds">0/11</div></div>
+      <div class="cell"><div class="k">DAYS</div><div class="v" id="end-days">0</div></div>
+      <div class="cell"><div class="k">SCIENCE</div><div class="v" id="end-science">0</div></div>
+    </div>
+    <button class="cta" id="btn-again">↻ &nbsp;New Expedition</button>
+  </div>
+</div>
+
+<script type="module" src="src/game.js"></script>
+</body>
+</html>

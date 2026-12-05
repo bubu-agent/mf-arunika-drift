@@ -1,0 +1,721 @@
+// ARUNIKA DRIFT — a 2D survey-console space exploration game.
+// Fly the SV Arunika across the Shattered Deep: scan and harvest 11 orbiting
+// worlds, recover 4 lost Chart Fragments, dodge drift pirates, and light the
+// Far Beacon. Canvas renders the sector; the DOM is the ship's console.
+
+const TAU = Math.PI * 2;
+const WORLD_R = 2700;               // playable radius around the star
+const DAY_SECONDS = 20;             // one expedition day, in real seconds
+const MAX_DAYS = 160;
+const SCAN_TIME = 3.0;
+const RECOVER_TIME = 2.0;
+const BEACON_TIME = 3.0;
+
+const BIOMES = {
+  ocean:   { label: 'Ocean',    sky: ['#7fd4e8', '#2b7fb8', '#144a75'], spot: '#bdeef7' },
+  ice:     { label: 'Ice',      sky: ['#eef7ff', '#a9cbe8', '#5f87ad'], spot: '#ffffff' },
+  desert:  { label: 'Desert',   sky: ['#f2c98a', '#cf8f4e', '#8a5427'], spot: '#ffe3ae' },
+  gas:     { label: 'Gas giant', sky: ['#e8c07a', '#b57e3e', '#6e4517'], spot: '#ffedb8' },
+  violet:  { label: 'Fungal',   sky: ['#c99ae8', '#7d4fa3', '#3f2260'], spot: '#e9ccff' },
+  lava:    { label: 'Lava',     sky: ['#5a1710', '#93290f', '#ffb347'], spot: '#ffcf7a' },
+  rocky:   { label: 'Rocky',    sky: ['#b8b0a4', '#7a7268', '#453f38'], spot: '#e5ded2' },
+  verdant: { label: 'Verdant',  sky: ['#8fe3a0', '#3f9e5f', '#14532d'], spot: '#d2ffd9' },
+};
+
+// name, biome, orbit radius, body radius, fragment?, yields {ice, crystal, alloy, bio}, science
+const WORLD_DEFS = [
+  ['Segara',      'ocean',   380, 54, false, { ice: 22, crystal: 4,  alloy: 2,  bio: 31 }, 120],
+  ['Bayu',        'ice',     560, 44, false, { ice: 38, crystal: 9,  alloy: 0,  bio: 2  }, 110],
+  ['Pasir Kembar','desert',  760, 62, true,  { ice: 3,  crystal: 17, alloy: 12, bio: 0  }, 160],
+  ['Ambar',       'gas',    1020, 96, false, { ice: 0,  crystal: 6,  alloy: 0,  bio: 14 }, 150],
+  ['Lembayung',   'violet', 1240, 58, true,  { ice: 6,  crystal: 21, alloy: 3,  bio: 26 }, 190],
+  ['Karga',       'lava',   1420, 52, false, { ice: 0,  crystal: 12, alloy: 24, bio: 0  }, 170],
+  ['Ondin',       'ocean',  1600, 50, false, { ice: 18, crystal: 5,  alloy: 1,  bio: 29 }, 140],
+  ['Landasan',    'rocky',  1860, 48, false, { ice: 4,  crystal: 8,  alloy: 27, bio: 0  }, 150],
+  ['Duka',        'ice',    2060, 46, true,  { ice: 34, crystal: 11, alloy: 2,  bio: 3  }, 180],
+  ['Bara',        'desert', 2260, 56, true,  { ice: 2,  crystal: 19, alloy: 14, bio: 1  }, 185],
+  ['Mercu Jauh',  'verdant', 2480, 60, false, { ice: 9,  crystal: 7,  alloy: 5,  bio: 33 }, 200],
+];
+
+const state = {
+  started: false,
+  over: false,
+  won: false,
+  day: 1,
+  dayClock: 0,
+  score: 0,
+  science: 0,
+  credits: 120,
+  fragments: 0,
+  fuel: 88,
+  o2: 92,
+  hull: 100,
+  scanTarget: null,
+  scanProgress: 0,
+  recoverProgress: 0,
+  beaconProgress: 0,
+  pulseCooldown: 0,
+  bannerUntil: 0,
+  sound: true,
+  chartOpen: false,
+  zoom: 1560,
+  frozen: false,
+  keys: {},
+};
+
+const NEBULAE = [
+  { x: -900, y: -700, r: 1150, c: '109,64,168' },
+  { x: 1300, y: 500, r: 1000, c: '24,92,116' },
+  { x: 300, y: 1500, r: 900, c: '64,44,128' },
+  { x: -1600, y: 900, r: 850, c: '16,74,94' },
+];
+
+const ship = { x: 0, y: 300, vx: 0, vy: 0, angle: -Math.PI / 2, thrusting: false };
+const camera = { x: 0, y: 0 };
+
+const worlds = WORLD_DEFS.map((d, i) => ({
+  name: d[0], biome: d[1], orbitR: d[2], radius: d[3], hasFragment: d[4],
+  yields: d[5], scienceValue: d[6],
+  angle: (i / WORLD_DEFS.length) * TAU + i * 1.37,
+  speed: 0.055 / Math.sqrt(d[2] / 380),
+  x: 0, y: 0,
+  scanned: false, harvested: false, fragmentTaken: false,
+  temp: '', grav: 0, moons: 0, hazard: 'low',
+}));
+
+worlds.forEach((w, i) => {
+  const t = [-84, -168, 41, 96, 12, 287, -12, 33, -141, 178, 21][i];
+  w.temp = `${t}°C`;
+  w.grav = (0.3 + ((i * 37) % 14) / 10).toFixed(1) + 'g';
+  w.moons = (i * 7) % 4;
+  w.hazard = ['low', 'low', 'moderate', 'storms', 'spores', 'extreme heat', 'low', 'debris', 'blizzards', 'heat', 'low'][i];
+});
+
+const beacon = { x: 0, y: 0, angle: 0, lit: false };
+const pirates = [
+  { x: 900, y: -700, vx: 0, vy: 0, stun: 0 },
+  { x: -1500, y: 1200, vx: 0, vy: 0, stun: 0 },
+];
+const particles = [];
+const stars = [];
+for (let i = 0; i < 420; i++) {
+  stars.push({ x: (Math.random() - 0.5) * 6400, y: (Math.random() - 0.5) * 6400, r: Math.random() * 1.6 + 0.4, p: Math.random() * 0.5 + 0.15 });
+}
+const asteroids = [];
+for (let i = 0; i < 90; i++) {
+  const a = Math.random() * TAU, r = 200 + Math.random() * 2400;
+  asteroids.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, s: 4 + Math.random() * 13, rot: Math.random() * TAU });
+}
+
+// ---------- tiny synth ----------
+let audioCtx = null;
+function beep(freq, dur = 0.08, type = 'sine', gain = 0.04) {
+  if (!state.sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch { /* audio is decoration only */ }
+}
+
+// ---------- discovery log ----------
+const logEl = document.getElementById('log-entries');
+function log(html) {
+  const div = document.createElement('div');
+  div.className = 'entry';
+  div.innerHTML = `<span class="d">DAY ${Math.floor(state.day)}</span> · ${html}`;
+  logEl.prepend(div);
+  while (logEl.children.length > 3) logEl.lastChild.remove();
+}
+
+function banner(title, sub, seconds = 4.5) {
+  document.getElementById('banner-title').textContent = title;
+  document.getElementById('banner-sub').textContent = sub;
+  document.getElementById('banner').classList.remove('hidden');
+  state.bannerUntil = performance.now() + seconds * 1000;
+}
+
+// ---------- world helpers ----------
+function worldPos(w, t) {
+  const a = w.angle + t * w.speed * 0.016;
+  return { x: Math.cos(a) * w.orbitR, y: Math.sin(a) * w.orbitR, a };
+}
+function sectorOf(w) { return w.orbitR < 900 ? 1 : w.orbitR < 1750 ? 2 : 3; }
+function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
+function nearestWorld() {
+  let best = null, bd = Infinity;
+  for (const w of worlds) {
+    const d = dist(ship.x, ship.y, w.x, w.y);
+    if (d < bd) { bd = d; best = w; }
+  }
+  return { world: best, d: bd };
+}
+function scanRange(w) { return w.radius + 210; }
+function chartedCount() { return worlds.filter(w => w.scanned).length; }
+
+// ---------- actions ----------
+function completeScan(w) {
+  w.scanned = true;
+  state.science += w.scienceValue;
+  state.score += 150 + w.scienceValue;
+  beep(880, 0.12, 'sine', 0.05); setTimeout(() => beep(1320, 0.14), 90);
+  log(`World charted: <b>${w.name}</b> — ${BIOMES[w.biome].label} world. +${w.scienceValue} science.`);
+  if (w.hasFragment && !w.fragmentTaken) {
+    banner('✦ FRAGMENT SIGNAL DETECTED — ' + w.name.toUpperCase(),
+      `${BIOMES[w.biome].label} world — hold E alongside to recover Chart Fragment ${state.fragments + 1} of 4.`);
+  } else {
+    banner('◎ WORLD CHARTED — ' + w.name.toUpperCase(),
+      `${chartedCount()} of 11 worlds on the chart. Harvest with F while in range.`);
+  }
+}
+
+function recoverFragment(w) {
+  w.fragmentTaken = true;
+  state.fragments += 1;
+  state.score += 500;
+  beep(660, 0.1); setTimeout(() => beep(990, 0.16), 100);
+  log(`<span class="gold">Chart Fragment ${state.fragments}/4 recovered</span> at <b>${w.name}</b>.`);
+  if (state.fragments >= 4) {
+    banner('✦ ALL FRAGMENTS RECOVERED', 'The Far Beacon at Mercu Jauh is awake — fly to the beacon and hold E to light it.');
+    log('<span class="gold">All fragments aboard.</span> The Far Beacon waits beyond Mercu Jauh.');
+  } else {
+    banner(`✦ CHART FRAGMENT ${state.fragments} OF 4 RECOVERED`, `${4 - state.fragments} signal${4 - state.fragments > 1 ? 's' : ''} still broadcasting in the Deep.`);
+  }
+}
+
+function harvest(w) {
+  w.harvested = true;
+  const y = w.yields;
+  state.fuel = Math.min(100, state.fuel + y.ice * 0.9);
+  state.o2 = Math.min(100, state.o2 + y.bio * 0.8);
+  state.hull = Math.min(100, state.hull + y.alloy * 0.35);
+  state.credits += y.crystal * 9;
+  state.score += 120;
+  beep(520, 0.1, 'triangle');
+  log(`Harvested <b>${w.name}</b>: ice +${y.ice}, crystal +${y.crystal} (${y.crystal * 9} cr), alloy +${y.alloy}, bio +${y.bio}.`);
+  banner('⛏ HARVEST COMPLETE — ' + w.name.toUpperCase(), 'Ice to fuel, bio-mass to oxygen, alloy to the hull, crystal to the purse.');
+}
+
+function firePulse() {
+  if (state.pulseCooldown > 0 || state.fuel < 4) return;
+  state.fuel -= 4;
+  state.pulseCooldown = 5;
+  beep(180, 0.25, 'sawtooth', 0.05);
+  for (const p of pirates) {
+    if (dist(ship.x, ship.y, p.x, p.y) < 460) {
+      p.stun = 6;
+      const a = Math.atan2(p.y - ship.y, p.x - ship.x);
+      p.vx = Math.cos(a) * 320; p.vy = Math.sin(a) * 320;
+    }
+  }
+  for (let i = 0; i < 26; i++) particles.push({ x: ship.x, y: ship.y, a: (i / 26) * TAU, life: 0.5, kind: 'pulse' });
+  log('Pulse array fired — pirates scattered.');
+}
+
+function endGame(wonGame) {
+  state.over = true;
+  state.won = wonGame;
+  document.getElementById('end-title').innerHTML = wonGame
+    ? '<span class="star">✦</span> THE FAR BEACON BURNS'
+    : '<span class="star">✦</span> THE WINDOW CLOSES';
+  document.getElementById('end-sub').textContent = wonGame
+    ? 'FINAL TRANSMISSION · LEGENDARY CARTOGRAPHER'
+    : 'FINAL TRANSMISSION · THE DEEP KEEPS ITS CHART';
+  document.getElementById('end-text').textContent = wonGame
+    ? 'All four Chart Fragments recovered. The beacon is lit, the Deep is charted, and the fleet has its road home.'
+    : 'The survey window closed over the Shattered Deep. What you charted still sails home with you.';
+  document.getElementById('end-score').textContent = Math.floor(state.score).toLocaleString('en-US');
+  document.getElementById('end-worlds').textContent = `${chartedCount()}/11`;
+  document.getElementById('end-days').textContent = Math.floor(state.day);
+  document.getElementById('end-science').textContent = state.science.toLocaleString('en-US');
+  showModal('end-modal');
+  beep(wonGame ? 1046 : 220, 0.4, 'sine', 0.06);
+}
+
+// ---------- update ----------
+let simT = 0;
+function update(dt) {
+  if (!state.started || state.over || state.chartOpen) return;
+  simT += dt;
+
+  for (const w of worlds) { const p = worldPos(w, simT); w.x = p.x; w.y = p.y; }
+  const ba = 4.42 + simT * 0.004;
+  beacon.x = Math.cos(ba) * 2620; beacon.y = Math.sin(ba) * 2620;
+
+  // flight
+  const k = state.keys;
+  ship.thrusting = false;
+  let ax = 0, ay = 0;
+  if (k['KeyA'] || k['ArrowLeft']) ax -= 1;
+  if (k['KeyD'] || k['ArrowRight']) ax += 1;
+  if (k['KeyW'] || k['ArrowUp']) ay -= 1;
+  if (k['KeyS'] || k['ArrowDown']) ay += 1;
+  const mag = Math.hypot(ax, ay);
+  if (mag > 0 && state.fuel > 0) {
+    const boost = (k['ShiftLeft'] || k['ShiftRight']) ? 2.1 : 1;
+    ax = ax / mag * 260 * boost; ay = ay / mag * 260 * boost;
+    ship.vx += ax * dt; ship.vy += ay * dt;
+    ship.angle = Math.atan2(ay, ax);
+    ship.thrusting = true;
+    state.fuel = Math.max(0, state.fuel - dt * (boost > 1 ? 2.6 : 1.1));
+    if (Math.random() < 0.6) particles.push({ x: ship.x - Math.cos(ship.angle) * 14, y: ship.y - Math.sin(ship.angle) * 14, a: ship.angle + Math.PI + (Math.random() - 0.5) * 0.7, life: 0.4, kind: 'thrust' });
+  }
+  if (k['Space']) { ship.vx *= Math.pow(0.02, dt); ship.vy *= Math.pow(0.02, dt); }
+  ship.vx *= Math.pow(0.55, dt); ship.vy *= Math.pow(0.55, dt);
+  ship.x += ship.vx * dt; ship.y += ship.vy * dt;
+  const rr = Math.hypot(ship.x, ship.y);
+  if (rr > WORLD_R + 260) { ship.x *= (WORLD_R + 260) / rr; ship.y *= (WORLD_R + 260) / rr; }
+
+  // life support & clock
+  state.o2 = Math.max(0, state.o2 - dt * 0.55);
+  state.dayClock += dt;
+  if (state.dayClock >= DAY_SECONDS) {
+    state.dayClock = 0; state.day += 1;
+    state.score += 10;
+    if (state.day > MAX_DAYS) return endGame(false);
+  }
+  if (state.o2 <= 0 || state.hull <= 0) return endGame(false);
+  if (state.pulseCooldown > 0) state.pulseCooldown -= dt;
+
+  // pirates
+  for (const p of pirates) {
+    if (p.stun > 0) { p.stun -= dt; }
+    else {
+      const d = dist(ship.x, ship.y, p.x, p.y);
+      if (d < 620 && d > 40) {
+        const a = Math.atan2(ship.y - p.y, ship.x - p.x);
+        p.vx += Math.cos(a) * 130 * dt; p.vy += Math.sin(a) * 130 * dt;
+      }
+      if (d <= 44) {
+        state.hull = Math.max(0, state.hull - dt * 6);
+        if (Math.random() < dt * 2) log('<b class="gold">Pirate alongside!</b> Hull taking fire — pulse with Q or burn away.');
+      }
+    }
+    p.vx *= Math.pow(0.4, dt); p.vy *= Math.pow(0.4, dt);
+    p.x += p.vx * dt; p.y += p.vy * dt;
+  }
+
+  // interactions
+  const { world: nw, d: nd } = nearestWorld();
+  const inScan = nw && nd < scanRange(nw);
+  if (k['KeyE'] && inScan && !nw.scanned) {
+    state.scanTarget = nw; state.scanProgress += dt / SCAN_TIME;
+    if (state.scanProgress >= 1) { state.scanProgress = 0; completeScan(nw); }
+  } else if (k['KeyE'] && inScan && nw.scanned && nw.hasFragment && !nw.fragmentTaken) {
+    state.recoverProgress += dt / RECOVER_TIME;
+    if (state.recoverProgress >= 1) { state.recoverProgress = 0; recoverFragment(nw); }
+  } else { state.scanProgress = Math.max(0, state.scanProgress - dt * 2); state.recoverProgress = Math.max(0, state.recoverProgress - dt * 2); }
+
+  if (k['KeyF'] && inScan && nw.scanned && !nw.harvested) harvest(nw);
+  if (k['KeyQ']) firePulse();
+
+  // beacon
+  if (state.fragments >= 4 && dist(ship.x, ship.y, beacon.x, beacon.y) < 190) {
+    if (k['KeyE']) {
+      state.beaconProgress += dt / BEACON_TIME;
+      if (state.beaconProgress >= 1) { beacon.lit = true; state.score += 1500; return endGame(true); }
+    } else state.beaconProgress = Math.max(0, state.beaconProgress - dt * 2);
+  }
+
+  // particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]; p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    if (p.kind === 'thrust') { p.x += Math.cos(p.a) * 60 * dt; p.y += Math.sin(p.a) * 60 * dt; }
+  }
+
+  camera.x += (ship.x - camera.x) * Math.min(1, dt * 4);
+  camera.y += (ship.y - camera.y) * Math.min(1, dt * 4);
+  if (performance.now() > state.bannerUntil) document.getElementById('banner').classList.add('hidden');
+}
+
+// ---------- rendering ----------
+const cv = document.getElementById('space');
+const ctx = cv.getContext('2d');
+function resize() { cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener('resize', resize); resize();
+
+function drawPlanetShape(c, w, x, y, r) {
+  const b = BIOMES[w.biome];
+  const g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.2, x, y, r);
+  g.addColorStop(0, b.sky[0]); g.addColorStop(0.55, b.sky[1]); g.addColorStop(1, b.sky[2]);
+  c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = g; c.fill();
+  c.save();
+  c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip();
+  if (w.biome === 'gas' || w.biome === 'desert') {
+    for (let i = -3; i <= 3; i++) {
+      c.fillStyle = `rgba(255,255,255,${0.05 + (i % 2) * 0.05})`;
+      c.fillRect(x - r, y + i * r * 0.24 - r * 0.1, r * 2, r * 0.13);
+    }
+  }
+  if (w.biome === 'lava') {
+    c.strokeStyle = 'rgba(255,179,71,.85)'; c.lineWidth = 2;
+    for (let i = 0; i < 5; i++) {
+      c.beginPath();
+      const yy = y - r + (i + 0.7) * r * 0.33;
+      c.moveTo(x - r * 0.9, yy); c.lineTo(x - r * 0.2, yy + 8); c.lineTo(x + r * 0.4, yy - 6); c.lineTo(x + r * 0.95, yy + 5);
+      c.stroke();
+    }
+  }
+  if (w.biome === 'ocean' || w.biome === 'verdant' || w.biome === 'violet') {
+    c.fillStyle = b.spot; c.globalAlpha = 0.5;
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4 + w.orbitR, px = x + Math.cos(a) * r * 0.5, py = y + Math.sin(a) * r * 0.42;
+      c.beginPath(); c.ellipse(px, py, r * 0.3, r * 0.16, a, 0, TAU); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  if (w.biome === 'ice') {
+    c.fillStyle = 'rgba(255,255,255,.55)';
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.9 + 1, px = x + Math.cos(a) * r * 0.45, py = y + Math.sin(a) * r * 0.45;
+      c.beginPath(); c.arc(px, py, r * 0.16, 0, TAU); c.fill();
+    }
+  }
+  c.restore();
+  c.beginPath(); c.arc(x, y, r, 0, TAU);
+  c.strokeStyle = 'rgba(160,220,245,.35)'; c.lineWidth = 1.2; c.stroke();
+}
+
+function render() {
+  const W = cv.width, H = cv.height;
+  ctx.fillStyle = '#04070f'; ctx.fillRect(0, 0, W, H);
+  const viewW = state.zoom, scale = W / viewW;
+  const ox = W / 2 - camera.x * scale, oy = H / 2 - camera.y * scale;
+  const X = wx => ox + wx * scale, Y = wy => oy + wy * scale;
+
+  // nebula wash (very faint, deep parallax)
+  for (const n of NEBULAE) {
+    const nx = X(n.x), ny = Y(n.y);
+    const ng = ctx.createRadialGradient(nx, ny, 10, nx, ny, n.r * scale);
+    ng.addColorStop(0, `rgba(${n.c},0.20)`); ng.addColorStop(1, `rgba(${n.c},0)`);
+    ctx.fillStyle = ng;
+    ctx.fillRect(nx - n.r * scale, ny - n.r * scale, n.r * scale * 2, n.r * scale * 2);
+  }
+
+  // starfield (two parallax layers)
+  for (const s of stars) {
+    const px = ((s.x - camera.x * s.p) % 2400 + 2400) % 2400 - 200;
+    const py = ((s.y - camera.y * s.p) % 1600 + 1600) % 1600 - 200;
+    ctx.globalAlpha = 0.35 + s.p * 0.8;
+    ctx.fillStyle = '#cfe8ff';
+    ctx.beginPath(); ctx.arc(px * (W / 2000), py * (H / 1200), s.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // the star Arunika
+  const sg = ctx.createRadialGradient(X(0), Y(0), 4, X(0), Y(0), 120 * scale);
+  sg.addColorStop(0, 'rgba(255,236,180,1)'); sg.addColorStop(0.25, 'rgba(255,196,96,.85)'); sg.addColorStop(1, 'rgba(255,160,60,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(X(0), Y(0), 120 * scale, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffe9b0'; ctx.beginPath(); ctx.arc(X(0), Y(0), 17 * scale, 0, TAU); ctx.fill();
+
+  // orbit rings
+  ctx.strokeStyle = 'rgba(110,180,215,.20)'; ctx.lineWidth = 1;
+  for (const w of worlds) { ctx.beginPath(); ctx.arc(X(0), Y(0), w.orbitR * scale, 0, TAU); ctx.stroke(); }
+
+  // asteroids
+  ctx.fillStyle = 'rgba(150,140,128,.8)';
+  for (const a of asteroids) {
+    ctx.save(); ctx.translate(X(a.x), Y(a.y)); ctx.rotate(a.rot); ctx.scale(scale, scale);
+    ctx.fillRect(-a.s / 2, -a.s / 3, a.s, a.s * 0.66); ctx.restore();
+  }
+
+  // beacon
+  if (state.fragments >= 4 || beacon.lit) {
+    const bx = X(beacon.x), by = Y(beacon.y);
+    const pulse = 1 + Math.sin(performance.now() / 300) * 0.15;
+    ctx.strokeStyle = 'rgba(255,217,122,.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(bx, by, 30 * scale * pulse, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#ffd97a';
+    ctx.beginPath(); ctx.moveTo(bx, by - 16 * scale); ctx.lineTo(bx + 13 * scale, by + 10 * scale); ctx.lineTo(bx - 13 * scale, by + 10 * scale); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd97a'; ctx.font = `600 ${13 * scale + 3}px sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText('THE FAR BEACON', bx, by + 52 * scale);
+    if (state.beaconProgress > 0) ringProgress(bx, by, 44 * scale, state.beaconProgress, '#ffd97a');
+  }
+
+  // worlds
+  const { world: nw } = nearestWorld();
+  for (const w of worlds) {
+    const x = X(w.x), y = Y(w.y), r = w.radius * scale;
+    if (x < -160 || x > W + 160 || y < -160 || y > H + 160) continue;
+    if (w === nw) {
+      ctx.strokeStyle = 'rgba(87,215,232,.30)';
+      ctx.setLineDash([6, 7]);
+      ctx.beginPath(); ctx.arc(x, y, scanRange(w) * scale, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    drawPlanetShape(ctx, w, x, y, r);
+    if (w.hasFragment && !w.fragmentTaken) {
+      ctx.fillStyle = '#ffd97a';
+      ctx.font = `${Math.max(13, 15 * scale)}px sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText('✦', x + r * 0.72, y - r * 0.72);
+    }
+    ctx.fillStyle = w.scanned ? '#aee6f5' : 'rgba(190,215,235,.75)';
+    ctx.font = `600 ${Math.max(12, 14 * scale)}px sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText(w.name, x, y + r + 20 * scale + 6);
+    ctx.fillStyle = 'rgba(143,176,201,.85)';
+    ctx.font = `${Math.max(9, 10.5 * scale)}px sans-serif`;
+    ctx.fillText(`${BIOMES[w.biome].label.toUpperCase()}${w.scanned ? ' ✓' : ''}`, x, y + r + 36 * scale + 6);
+    if (state.scanTarget === w && state.scanProgress > 0) {
+      ringProgress(x, y, r + 12 * scale, state.scanProgress, '#57d7e8');
+      ctx.fillStyle = '#aee6f5'; ctx.font = `600 ${Math.max(11, 12 * scale)}px sans-serif`;
+      ctx.fillText(`SCANNING ${w.name} — ${Math.floor(state.scanProgress * 100)}%`, x, y - r - 18 * scale);
+    }
+    if (w.scanned && w.hasFragment && !w.fragmentTaken && w === nw && state.recoverProgress > 0) {
+      ringProgress(x, y, r + 12 * scale, state.recoverProgress, '#ffd97a');
+    }
+  }
+
+  // pirates
+  for (const p of pirates) {
+    const x = X(p.x), y = Y(p.y);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(p.vy, p.vx) || 0);
+    ctx.fillStyle = p.stun > 0 ? '#8a8f96' : '#ff6b5e';
+    ctx.beginPath(); ctx.moveTo(13 * scale, 0); ctx.lineTo(-9 * scale, 8 * scale); ctx.lineTo(-9 * scale, -8 * scale); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,107,94,.9)'; ctx.font = `${Math.max(9, 10 * scale)}px sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText('PIRATE!', x, y - 18 * scale);
+  }
+
+  // particles
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life * 1.6);
+    ctx.fillStyle = p.kind === 'pulse' ? '#57d7e8' : '#ffb35e';
+    const px = p.kind === 'pulse' ? X(ship.x + Math.cos(p.a) * (1 - p.life) * 380) : X(p.x);
+    const py = p.kind === 'pulse' ? Y(ship.y + Math.sin(p.a) * (1 - p.life) * 380) : Y(p.y);
+    ctx.beginPath(); ctx.arc(px, py, 2.4, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // ship
+  const sx = X(ship.x), sy = Y(ship.y);
+  if (ship.thrusting) {
+    const fg = ctx.createRadialGradient(sx - Math.cos(ship.angle) * 16 * scale, sy - Math.sin(ship.angle) * 16 * scale, 1, sx - Math.cos(ship.angle) * 16 * scale, sy - Math.sin(ship.angle) * 16 * scale, 26 * scale);
+    fg.addColorStop(0, 'rgba(255,190,90,.95)'); fg.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(sx - Math.cos(ship.angle) * 16 * scale, sy - Math.sin(ship.angle) * 16 * scale, 26 * scale, 0, TAU); ctx.fill();
+  }
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(ship.angle);
+  ctx.fillStyle = '#eef6ff';
+  ctx.beginPath(); ctx.moveTo(17 * scale, 0); ctx.lineTo(-11 * scale, 9 * scale); ctx.lineTo(-6 * scale, 0); ctx.lineTo(-11 * scale, -9 * scale); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#57d7e8'; ctx.beginPath(); ctx.arc(4 * scale, 0, 3.4 * scale, 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = 'rgba(215,230,245,.9)'; ctx.font = `600 ${Math.max(10, 11 * scale)}px sans-serif`; ctx.textAlign = 'center';
+  ctx.fillText('SV ARUNIKA', sx, sy - 24 * scale);
+}
+
+function ringProgress(x, y, r, frac, color) {
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + frac * TAU); ctx.stroke();
+}
+
+// ---------- minimap + big chart ----------
+function drawChart(c, W, H, big) {
+  c.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - (big ? 26 : 8);
+  c.strokeStyle = 'rgba(110,180,215,.25)';
+  for (const rr of [0.33, 0.66, 1]) { c.beginPath(); c.arc(cx, cy, R * rr, 0, TAU); c.stroke(); }
+  c.fillStyle = '#ffe9b0'; c.beginPath(); c.arc(cx, cy, big ? 5 : 3, 0, TAU); c.fill();
+  for (const w of worlds) {
+    const a = Math.atan2(w.y, w.x), rr = Math.hypot(w.x, w.y) / (WORLD_R + 200) * R;
+    const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+    c.fillStyle = w.scanned ? '#57d7e8' : 'rgba(150,175,200,.45)';
+    c.beginPath(); c.arc(px, py, big ? 5 : 3, 0, TAU); c.fill();
+    if (big) { c.fillStyle = 'rgba(215,230,245,.85)'; c.font = '11px sans-serif'; c.textAlign = 'left'; c.fillText(w.name + (w.scanned ? ' ✓' : ''), px + 8, py + 4); }
+    if (w.hasFragment && !w.fragmentTaken) { c.fillStyle = '#ffd97a'; c.font = big ? '12px sans-serif' : '9px sans-serif'; c.fillText('✦', px - 3, py - (big ? 8 : 5)); }
+  }
+  const sa = Math.atan2(ship.y, ship.x), sr = Math.hypot(ship.x, ship.y) / (WORLD_R + 200) * R;
+  c.fillStyle = '#fff';
+  c.beginPath(); c.arc(cx + Math.cos(sa) * sr, cy + Math.sin(sa) * sr, big ? 4 : 2.6, 0, TAU); c.fill();
+  if (state.fragments >= 4) {
+    const ba = Math.atan2(beacon.y, beacon.x), br = Math.hypot(beacon.x, beacon.y) / (WORLD_R + 200) * R;
+    c.fillStyle = '#ffd97a'; c.font = big ? '15px sans-serif' : '10px sans-serif'; c.textAlign = 'center';
+    c.fillText('✦', cx + Math.cos(ba) * br, cy + Math.sin(ba) * br + 4);
+  }
+}
+
+// ---------- HUD sync ----------
+const $ = id => document.getElementById(id);
+function fmt(n) { return Math.floor(n).toLocaleString('en-US'); }
+function syncHUD() {
+  $('c-fuel').textContent = Math.floor(state.fuel);
+  $('c-o2').textContent = Math.floor(state.o2);
+  $('c-hull').innerHTML = `${Math.floor(state.hull)}<small>%</small>`;
+  $('c-credits').innerHTML = `${fmt(state.credits)} <small>cr</small>`;
+  $('c-science').textContent = fmt(state.science);
+  $('c-frag').innerHTML = `${state.fragments}<small>/4</small>`;
+  $('c-day').innerHTML = `${Math.floor(state.day)}<small>/${MAX_DAYS}</small>`;
+  $('c-score').textContent = fmt(state.score);
+  $('chip-fuel').className = 'chip' + (state.fuel < 25 ? ' bad' : state.fuel < 45 ? ' warn' : '');
+  $('chip-o2').className = 'chip' + (state.o2 < 25 ? ' bad' : state.o2 < 45 ? ' warn' : '');
+  $('chip-hull').className = 'chip' + (state.hull < 30 ? ' bad' : state.hull < 55 ? ' warn' : '');
+  const setBar = (id, nId, v) => { const b = $(id); b.style.width = `${Math.max(0, Math.min(100, v))}%`; b.classList.toggle('fill-low', v < 30); $(nId).textContent = `${Math.floor(v)} / 100`; };
+  setBar('s-fuel', 's-fuel-n', state.fuel); setBar('s-o2', 's-o2-n', state.o2); setBar('s-hull', 's-hull-n', state.hull);
+
+  const charted = chartedCount();
+  const sector = sectorOf(nearestWorld().world || worlds[0]);
+  $('obj-sector').textContent = `SECTOR ${sector} OF 3`;
+  $('obj-title').textContent = state.fragments >= 4
+    ? 'Light the Far Beacon beyond Mercu Jauh.'
+    : 'Recover 4 Chart Fragments, then light the Far Beacon at Falkreath.';
+  $('obj-sub').textContent = `The Shattered Deep · ${charted}/11 charted (${Math.round(charted / 11 * 100)}%) · Day ${Math.floor(state.day)}/${MAX_DAYS}`;
+  $('obj-bar').style.width = `${(state.fragments / 4) * 100}%`;
+  $('obj-left').textContent = `Fragments ${state.fragments}/4`;
+  $('obj-right').textContent = beacon.lit ? 'Beacon: LIT ✦' : 'Beacon: unlit';
+  $('chart-pct').textContent = `${Math.round(charted / 11 * 100)}% CHARTED`;
+
+  const { world: w, d } = nearestWorld();
+  if (w) {
+    $('w-name').textContent = w.name;
+    $('w-dist').textContent = `${(Math.max(0, d - w.radius) / 400).toFixed(2)} AU`;
+    const tags = [`<span class="tag">${BIOMES[w.biome].label} world</span>`];
+    if (w.hasFragment && !w.fragmentTaken) tags.push('<span class="tag hot">✦ Fragment signal</span>');
+    if (w.scanned) tags.push('<span class="tag ok">✓ Scanned</span>');
+    else tags.push('<span class="tag">unscanned</span>');
+    if (w.hazard === 'extreme heat' || w.hazard === 'blizzards') tags.push('<span class="tag danger">⚠ ' + w.hazard + '</span>');
+    $('w-tags').innerHTML = tags.join('');
+    const y = w.yields;
+    $('w-yields').innerHTML = w.scanned
+      ? `<tr><td>Ice — fuel</td><td>${y.ice} <span class="unit">units</span></td></tr>
+         <tr><td>Crystal — cr</td><td>${y.crystal} <span class="unit">units</span></td></tr>
+         <tr><td>Alloy — hull</td><td>${y.alloy} <span class="unit">units</span></td></tr>
+         <tr><td>Bio — science</td><td>${y.bio} <span class="unit">units</span></td></tr>`
+      : `<tr><td>Ice — fuel</td><td>?</td></tr><tr><td>Crystal — cr</td><td>?</td></tr>
+         <tr><td>Alloy — hull</td><td>?</td></tr><tr><td>Bio — science</td><td>?</td></tr>`;
+    $('w-stats').textContent = `${w.temp} · ${w.grav} · ${w.moons} moon(s) · hazard ${w.hazard} · ${w.harvested ? 'harvested' : 'landable'}`;
+    const inR = d < scanRange(w);
+    let action = 'Out of scanner range', key = 'E';
+    if (inR && !w.scanned) action = state.scanProgress > 0 ? `Scanning… ${Math.floor(state.scanProgress * 100)}%` : 'Hold E to Scan — in scanner range';
+    else if (inR && w.hasFragment && !w.fragmentTaken) { action = state.recoverProgress > 0 ? `Recovering… ${Math.floor(state.recoverProgress * 100)}%` : 'Hold E to Recover Fragment'; }
+    else if (inR && !w.harvested) { action = 'Press F to Harvest'; key = 'F'; }
+    else if (inR) action = 'Survey complete here — fly on';
+    $('w-action').innerHTML = `<span class="key">${key}</span><span>${action}</span>`;
+  }
+  const mc = $('chart'); drawChart(mc.getContext('2d'), mc.width, mc.height, false);
+}
+
+// ---------- modals & input ----------
+function showModal(id) {
+  $('modal-veil').classList.remove('hidden');
+  for (const m of document.querySelectorAll('.modal')) m.classList.add('hidden');
+  if (id) $(id).classList.remove('hidden');
+}
+function hideModals() { $('modal-veil').classList.add('hidden'); state.chartOpen = false; }
+function openChart() {
+  state.chartOpen = true;
+  showModal('chart-modal');
+  const bc = $('bigchart'); drawChart(bc.getContext('2d'), bc.width, bc.height, true);
+  $('chart-modal-sub').textContent = `THE SHATTERED DEEP · ${Math.round(chartedCount() / 11 * 100)}% CHARTED`;
+  $('chart-modal-list').textContent = worlds.map(w => `${w.name} — ${BIOMES[w.biome].label}${w.scanned ? ' ✓' : ''}${w.hasFragment && !w.fragmentTaken ? ' ✦' : ''}`).join(' · ');
+}
+
+addEventListener('keydown', e => {
+  state.keys[e.code] = true;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyM' && state.started && !state.over) state.chartOpen ? hideModals() : openChart();
+  if (e.code === 'Enter' && !state.started) launch();
+});
+addEventListener('keyup', e => { state.keys[e.code] = false; });
+
+function launch() {
+  if (state.started) return;
+  state.started = true;
+  hideModals();
+  beep(740, 0.1); setTimeout(() => beep(1108, 0.12), 110);
+  log('Expedition launched. <b>11 worlds</b> turning around Arunika — 4 of them carry Chart Fragments.');
+  banner('✦ EXPEDITION UNDERWAY', 'Scan worlds with E. Pasir Kembar, in the inner Deep, is already whispering a fragment signal.');
+}
+$('btn-launch').addEventListener('click', launch);
+$('btn-chart').addEventListener('click', () => state.started && openChart());
+$('btn-close-chart').addEventListener('click', hideModals);
+$('btn-new').addEventListener('click', () => location.reload());
+$('btn-again').addEventListener('click', () => location.reload());
+$('btn-sound').addEventListener('click', () => { state.sound = !state.sound; $('sound-state').textContent = state.sound ? 'On' : 'Off'; });
+
+// ---------- screenshot staging (?shot=) ----------
+const shot = new URLSearchParams(location.search).get('shot');
+function seedMidGame() {
+  state.started = true;
+  state.day = 47; state.score = 5957; state.science = 214; state.credits = 286;
+  state.fuel = 64; state.o2 = 78; state.hull = 86; state.fragments = 2;
+  for (const w of worlds) { const p = worldPos(w, simT); w.x = p.x; w.y = p.y; }
+  const chartedNames = ['Segara', 'Bayu', 'Pasir Kembar', 'Ambar'];
+  for (const w of worlds) if (chartedNames.includes(w.name)) { w.scanned = true; if (w.hasFragment) w.fragmentTaken = true; }
+  worlds.find(w => w.name === 'Segara').harvested = true;
+  log('World charted: <b>Ambar</b> — Gas giant. +150 science.');
+  log('Harvested <b>Segara</b>: ice +22, crystal +4, bio +31.');
+  log('<span class="gold">Chart Fragment 2/4 recovered</span> at <b>Pasir Kembar</b>.');
+}
+function placeWorld(w, x, y) {
+  // set the world's orbital angle so it sits at (x, y) at the current simT
+  const r = Math.hypot(x, y);
+  w.angle = Math.atan2(y, x) - simT * w.speed * 0.016;
+  w.orbitR = r;
+  w.x = x; w.y = y;
+}
+if (shot) {
+  simT = 260;
+  seedMidGame();
+  hideModals();
+  state.frozen = true;
+  const target = worlds.find(w => w.name === 'Lembayung');
+  if (shot === 'console') {
+    state.zoom = 2050;
+    placeWorld(target, 1330, -470);
+    placeWorld(worlds.find(w => w.name === 'Ambar'), 560, -700);
+    placeWorld(worlds.find(w => w.name === 'Pasir Kembar'), 730, -140);
+    placeWorld(worlds.find(w => w.name === 'Karga'), 1990, -120);
+    ship.x = 1130; ship.y = -410; ship.angle = 0.5; ship.thrusting = true;
+    camera.x = ship.x; camera.y = ship.y;
+    state.scanTarget = target; state.scanProgress = 0.62;
+    pirates[0].x = 1500; pirates[0].y = -620; pirates[0].vx = -40; pirates[0].vy = -18;
+    banner('✦ FRAGMENT SIGNAL DETECTED — LEMBAYUNG', 'Fungal world — finish the scan to recover fragment 3 of 4 · pirate closing astern', 9999);
+    log('Pirate wake detected astern of <b>Lembayung</b>.');
+  } else if (shot === 'world') {
+    target.scanned = true; target.fragmentTaken = true;
+    state.fragments = 3; state.science += 190; state.score = 6457;
+    placeWorld(worlds.find(w => w.name === 'Ambar'), target.x - 760, target.y - 420);
+    ship.x = target.x + 170; ship.y = target.y - 80; ship.angle = 2.6;
+    camera.x = ship.x; camera.y = ship.y;
+    banner('✦ CHART FRAGMENT RECOVERED — 3 OF 4', 'Lembayung yields its fragment. One signal remains, far out at Duka.', 9999);
+    log('<span class="gold">Chart Fragment 3/4 recovered</span> at <b>Lembayung</b>.');
+  } else if (shot === 'chart') {
+    ship.x = target.x - 300; ship.y = target.y + 200; camera.x = ship.x; camera.y = ship.y;
+    openChart();
+  } else if (shot === 'beacon') {
+    state.fragments = 4; state.score = 9241; state.science = 1180; state.day = 118;
+    for (const w of worlds) w.scanned = true;
+    const ba = 4.42 + simT * 0.004;
+    beacon.x = Math.cos(ba) * 2620; beacon.y = Math.sin(ba) * 2620;
+    ship.x = beacon.x - 120; ship.y = beacon.y + 60; ship.angle = 0.3;
+    camera.x = ship.x; camera.y = ship.y;
+    endGame(true);
+  }
+  syncHUD();
+} else {
+  showModal('briefing-modal');
+  log('Console awake. Awaiting launch orders.');
+  syncHUD();
+}
+
+// ---------- main loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!shot) update(dt);
+  else if (!state.frozen) { // unstaged shot scenes drift slowly
+    simT += dt * 0.15;
+    for (const w of worlds) { const p = worldPos(w, simT); w.x = p.x; w.y = p.y; }
+  }
+  render();
+  if (!shot) syncHUD();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
