@@ -115,6 +115,7 @@ const minors = MINOR_DEFS.map((d, i) => ({
   x: 0, y: 0,
 }));
 
+worlds.find(w => w.name === 'Kepler-16b').rings = true;
 const beacon = { x: 0, y: 0, angle: 0, lit: false };
 const pirates = [
   { x: 900, y: -700, vx: 0, vy: 0, stun: 0 },
@@ -367,25 +368,61 @@ addEventListener('resize', resize); resize();
 function drawPlanetShape(c, w, x, y, r) {
   const b = BIOMES[w.biome];
   const sky = w.tintSky || b.sky;
-  const g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.2, x, y, r);
+  // light comes from the star at the world origin
+  const ll = Math.hypot(w.x, w.y) || 1;
+  const lx = -w.x / ll, ly = -w.y / ll;
+  const la = Math.atan2(ly, lx);
+
+  // atmosphere halo
+  c.save();
+  c.beginPath(); c.arc(x, y, r * 1.12, 0, TAU);
+  c.strokeStyle = sky[0]; c.globalAlpha = 0.16; c.lineWidth = r * 0.16;
+  c.shadowColor = sky[0]; c.shadowBlur = 14; c.stroke();
+  c.restore();
+
+  // ring system, back half
+  if (w.rings) {
+    c.save();
+    c.translate(x, y); c.rotate(-0.32);
+    c.beginPath(); c.ellipse(0, 0, r * 1.85, r * 0.5, 0, Math.PI, TAU);
+    c.strokeStyle = 'rgba(216,196,160,.5)'; c.lineWidth = r * 0.30; c.stroke();
+    c.beginPath(); c.ellipse(0, 0, r * 2.2, r * 0.6, 0, Math.PI, TAU);
+    c.strokeStyle = 'rgba(216,196,160,.22)'; c.lineWidth = r * 0.10; c.stroke();
+    c.restore();
+  }
+
+  // lit sphere base
+  const g = c.createRadialGradient(x + lx * r * 0.5, y + ly * r * 0.5, r * 0.15, x, y, r * 1.05);
   g.addColorStop(0, sky[0]); g.addColorStop(0.55, sky[1]); g.addColorStop(1, sky[2]);
   c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = g; c.fill();
   c.save();
   c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip();
-  if (w.biome === 'gas' || w.biome === 'desert') {
+
+  if (w.biome === 'gas') {
+    for (let i = -4; i <= 4; i++) {
+      c.fillStyle = `rgba(255,255,255,${0.04 + Math.abs(i % 2) * 0.07})`;
+      c.beginPath();
+      c.ellipse(x, y + i * r * 0.21, r * 1.02, r * 0.13, 0, 0, TAU); c.fill();
+    }
+    c.fillStyle = 'rgba(255,255,255,.38)';
+    c.beginPath(); c.ellipse(x + r * 0.34, y + r * 0.28, r * 0.20, r * 0.11, -0.2, 0, TAU); c.fill();
+  }
+  if (w.biome === 'desert') {
     for (let i = -3; i <= 3; i++) {
-      c.fillStyle = `rgba(255,255,255,${0.05 + (i % 2) * 0.05})`;
-      c.fillRect(x - r, y + i * r * 0.24 - r * 0.1, r * 2, r * 0.13);
+      c.fillStyle = `rgba(120,72,30,${0.05 + Math.abs(i % 2) * 0.05})`;
+      c.fillRect(x - r, y + i * r * 0.26 - r * 0.09, r * 2, r * 0.14);
     }
   }
   if (w.biome === 'lava') {
-    c.strokeStyle = 'rgba(255,179,71,.85)'; c.lineWidth = 2;
+    c.strokeStyle = 'rgba(255,179,71,.9)'; c.lineWidth = 2;
+    c.shadowColor = 'rgba(255,140,40,.9)'; c.shadowBlur = 6;
     for (let i = 0; i < 5; i++) {
       c.beginPath();
       const yy = y - r + (i + 0.7) * r * 0.33;
       c.moveTo(x - r * 0.9, yy); c.lineTo(x - r * 0.2, yy + 8); c.lineTo(x + r * 0.4, yy - 6); c.lineTo(x + r * 0.95, yy + 5);
       c.stroke();
     }
+    c.shadowBlur = 0;
   }
   if (w.biome === 'ocean' || w.biome === 'verdant' || w.biome === 'violet') {
     c.fillStyle = b.spot; c.globalAlpha = 0.5;
@@ -393,18 +430,75 @@ function drawPlanetShape(c, w, x, y, r) {
       const a = i * 2.4 + w.orbitR, px = x + Math.cos(a) * r * 0.5, py = y + Math.sin(a) * r * 0.42;
       c.beginPath(); c.ellipse(px, py, r * 0.3, r * 0.16, a, 0, TAU); c.fill();
     }
+    c.globalAlpha = 0.35; c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(1, r * 0.05);
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1 + w.orbitR * 0.7;
+      c.beginPath(); c.arc(x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, r * (0.22 + i * 0.07), a, a + 1.5); c.stroke();
+    }
     c.globalAlpha = 1;
   }
   if (w.biome === 'ice') {
-    c.fillStyle = 'rgba(255,255,255,.55)';
+    c.fillStyle = 'rgba(255,255,255,.6)';
+    c.beginPath(); c.ellipse(x, y - r * 0.88, r * 0.55, r * 0.2, 0, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(x, y + r * 0.9, r * 0.45, r * 0.16, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(140,190,230,.5)'; c.lineWidth = 1.2;
     for (let i = 0; i < 4; i++) {
-      const a = i * 1.9 + 1, px = x + Math.cos(a) * r * 0.45, py = y + Math.sin(a) * r * 0.45;
-      c.beginPath(); c.arc(px, py, r * 0.16, 0, TAU); c.fill();
+      c.beginPath();
+      const yy = y - r * 0.4 + i * r * 0.22;
+      c.moveTo(x - r * 0.7, yy); c.lineTo(x - r * 0.1, yy + 5); c.lineTo(x + r * 0.55, yy - 3); c.stroke();
+    }
+  }
+  if (w.biome === 'rocky' || w.biome === 'desert') {
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.7 + w.orbitR * 1.3, cr = r * (0.10 + (i % 3) * 0.05);
+      const px = x + Math.cos(a) * r * 0.52, py = y + Math.sin(a) * r * 0.5;
+      c.fillStyle = 'rgba(0,0,0,.20)';
+      c.beginPath(); c.arc(px, py, cr, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1;
+      c.beginPath(); c.arc(px, py, cr, Math.PI * 0.9, Math.PI * 1.7); c.stroke();
     }
   }
   c.restore();
-  c.beginPath(); c.arc(x, y, r, 0, TAU);
-  c.strokeStyle = 'rgba(160,220,245,.35)'; c.lineWidth = 1.2; c.stroke();
+
+  // night side: terminator shadow away from the star
+  const tg = c.createLinearGradient(x + lx * r, y + ly * r, x - lx * r, y - ly * r);
+  tg.addColorStop(0.35, 'rgba(3,6,18,0)');
+  tg.addColorStop(1, 'rgba(3,6,18,0.58)');
+  c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = tg; c.fill();
+
+  // rim light on the star side
+  c.save();
+  c.beginPath(); c.arc(x, y, r - 0.8, la - 1.15, la + 1.15);
+  c.strokeStyle = sky[0]; c.globalAlpha = 0.75; c.lineWidth = Math.max(1.2, r * 0.045);
+  c.shadowColor = sky[0]; c.shadowBlur = 7; c.stroke();
+  c.restore();
+
+  // ring system, front half over the body
+  if (w.rings) {
+    c.save();
+    c.translate(x, y); c.rotate(-0.32);
+    c.beginPath(); c.ellipse(0, 0, r * 1.85, r * 0.5, 0, 0, Math.PI);
+    c.strokeStyle = 'rgba(226,208,175,.65)'; c.lineWidth = r * 0.30; c.stroke();
+    c.beginPath(); c.ellipse(0, 0, r * 2.2, r * 0.6, 0, 0, Math.PI);
+    c.strokeStyle = 'rgba(226,208,175,.28)'; c.lineWidth = r * 0.10; c.stroke();
+    c.restore();
+  }
+}
+
+
+// nebula backdrop, pre-rendered once
+const neb = document.createElement('canvas'); neb.width = 1024; neb.height = 1024;
+{
+  const nctx = neb.getContext('2d');
+  const blobs = [
+    [230, 300, 330, '88,60,180'], [760, 210, 280, '24,110,140'], [540, 720, 360, '150,50,110'],
+    [150, 830, 240, '40,80,170'], [880, 640, 300, '70,40,150'], [420, 120, 220, '20,130,120'],
+  ];
+  for (const [bx, by, br, col] of blobs) {
+    const ng = nctx.createRadialGradient(bx, by, 10, bx, by, br);
+    ng.addColorStop(0, `rgba(${col},0.27)`); ng.addColorStop(1, `rgba(${col},0)`);
+    nctx.fillStyle = ng; nctx.fillRect(0, 0, 1024, 1024);
+  }
 }
 
 function render() {
@@ -434,10 +528,11 @@ function render() {
   ctx.globalAlpha = 1;
 
   // the star Arunika
-  const sg = ctx.createRadialGradient(X(0), Y(0), 4, X(0), Y(0), 120 * scale);
-  sg.addColorStop(0, 'rgba(255,236,180,1)'); sg.addColorStop(0.25, 'rgba(255,196,96,.85)'); sg.addColorStop(1, 'rgba(255,160,60,0)');
-  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(X(0), Y(0), 120 * scale, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#ffe9b0'; ctx.beginPath(); ctx.arc(X(0), Y(0), 17 * scale, 0, TAU); ctx.fill();
+  const sg = ctx.createRadialGradient(X(0), Y(0), 4, X(0), Y(0), 200 * scale);
+  sg.addColorStop(0, 'rgba(255,240,205,1)'); sg.addColorStop(0.18, 'rgba(255,214,120,.9)');
+  sg.addColorStop(0.45, 'rgba(255,170,70,.32)'); sg.addColorStop(1, 'rgba(255,150,50,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(X(0), Y(0), 200 * scale, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff3d6'; ctx.beginPath(); ctx.arc(X(0), Y(0), 26 * scale, 0, TAU); ctx.fill();
 
   // orbit rings
   ctx.strokeStyle = 'rgba(110,180,215,.20)'; ctx.lineWidth = 1;
@@ -572,8 +667,9 @@ function drawChart(c, W, H, big) {
   for (const w of worlds) {
     const a = Math.atan2(w.y, w.x), rr = Math.hypot(w.x, w.y) / (WORLD_R + 200) * R;
     const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
-    c.fillStyle = w.scanned ? '#57d7e8' : 'rgba(150,175,200,.45)';
-    c.beginPath(); c.arc(px, py, big ? 5 : 3, 0, TAU); c.fill();
+    if (big) drawPlanetShape(c, w, px, py, 7);
+    else { c.fillStyle = w.scanned ? '#57d7e8' : 'rgba(150,175,200,.45)';
+    c.beginPath(); c.arc(px, py, 3, 0, TAU); c.fill(); }
     if (big) { c.fillStyle = 'rgba(215,230,245,.85)'; c.font = '11px sans-serif'; c.textAlign = 'left'; c.fillText(w.name + (w.scanned ? ' ✓' : ''), px + 8, py + 4); }
     if (w.hasFragment && !w.fragmentTaken) { c.fillStyle = '#ffd97a'; c.font = big ? '12px sans-serif' : '9px sans-serif'; c.fillText('✦', px - 3, py - (big ? 8 : 5)); }
   }
