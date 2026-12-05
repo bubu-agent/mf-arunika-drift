@@ -28,27 +28,27 @@ const BIOMES = {
 // Values: NASA Exoplanet Archive / discovery papers (see README table).
 const WORLD_DEFS = [
   ['GJ 1214 b', 'ocean', 392, 52, false, { ice: 26, crystal: 4, alloy: 1, bio: 8 }, 130,
-    '0.0145', '1.58 d', '2.74 R\u2295 sub-Neptune', '547 K', 'Sub-Neptune', 'a water-rich world under thick haze, 48 ly away'],
+    '0.0145', '1.58 d', '2.74 R\u2295 sub-Neptune', '547 K', 'Sub-Neptune', 'a water-rich world under thick haze, 48 ly away', 'GJ 1214 · red dwarf', '48 ly', '2009 · transit (MEarth)', '8.2 M\u2295', '\u22481.1 g', 'A sub-Neptune that may be a true water world. JWST found its skies so hazy the surface stays hidden \u2014 it may be wrapped in a steamy water atmosphere.'],
   ['Kepler-10b', 'lava', 411, 44, true, { ice: 0, crystal: 10, alloy: 26, bio: 0 }, 170,
-    '0.0167', '0.84 d', '1.47 R\u2295 rocky', '2,169 K', 'Lava world', 'the first rocky exoplanet found \u2014 its dayside is a lava ocean'],
+    '0.0167', '0.84 d', '1.47 R\u2295 rocky', '2,169 K', 'Lava world', 'the first rocky exoplanet found \u2014 its dayside is a lava ocean', 'Kepler-10 · Sun-like star', '607 ly', '2011 · transit (Kepler)', '3.2 M\u2295', '\u22481.5 g', 'The first confirmed rocky exoplanet. It whips around its star in 20 hours, and its dayside is hot enough to melt rock \u2014 an ocean of lava under a permanent noon.'],
   ['TRAPPIST-1e', 'verdant', 488, 40, false, { ice: 10, crystal: 3, alloy: 4, bio: 24 }, 160,
-    '0.0293', '6.10 d', '0.92 R\u2295 Earth-size', '251 K', 'Habitable zone', 'the most Earth-like of the seven TRAPPIST-1 worlds, likely rocky with a compact atmosphere'],
+    '0.0293', '6.10 d', '0.92 R\u2295 Earth-size', '251 K', 'Habitable zone', 'the most Earth-like of the seven TRAPPIST-1 worlds, likely rocky with a compact atmosphere', 'TRAPPIST-1 · ultracool dwarf', '39 ly', '2017 · transit', '0.69 M\u2295', '0.82 g', 'The most Earth-like of the seven TRAPPIST-1 worlds: rocky, Earth-size, squarely in the habitable zone \u2014 and a prime JWST target in the hunt for an atmosphere.'],
   ['HD 189733 b', 'gas', 497, 74, false, { ice: 0, crystal: 8, alloy: 0, bio: 4 }, 150,
-    '0.0313', '2.22 d', '1.14 R\u2643 hot Jupiter', '1,200 K', 'Hot Jupiter', 'deep blue, with molten glass raining sideways in 8,700 km/h winds', ['#4a7fc9', '#2c4f86', '#7fa8dd']],
+    '0.0313', '2.22 d', '1.14 R\u2643 hot Jupiter', '1,200 K', 'Hot Jupiter', 'deep blue, with molten glass raining sideways in 8,700 km/h winds', ['#4a7fc9', '#2c4f86', '#7fa8dd'], 'HD 189733 A · K dwarf', '64.5 ly', '2005 · transit', '1.13 M\u2643', '\u22482.2 g', 'The best-studied hot Jupiter in the sky. Its sunset is deep blue, its winds reach 8,700 km/h, and molten glass rains sideways through the haze.'],
   ['Proxima Centauri b', 'rocky', 559, 42, true, { ice: 12, crystal: 5, alloy: 6, bio: 20 }, 180,
-    '0.0486', '11.19 d', '\u22651.07 M\u2295', '234 K', 'Habitable zone', 'the nearest exoplanet to Earth \u2014 4.25 ly \u2014 battered by its red dwarf\u2019s flares'],
+    '0.0486', '11.19 d', '\u22651.07 M\u2295', '234 K', 'Habitable zone', 'the nearest exoplanet to Earth \u2014 4.25 ly \u2014 battered by its red dwarf\u2019s flares', 'Proxima Centauri · red dwarf', '4.25 ly', '2016 · radial velocity (ESO)', '\u22651.07 M\u2295', 'not measured', 'The closest exoplanet to Earth, sitting in its star\u2019s habitable zone \u2014 close enough that interstellar probe concepts already dream of visiting it.'],
   ['51 Pegasi b', 'gas', 571, 80, false, { ice: 0, crystal: 6, alloy: 0, bio: 2 }, 140,
-    '0.0527', '4.23 d', '0.46 M\u2643 hot Jupiter', '1,250 K', 'Hot Jupiter', 'the first exoplanet found around a Sun-like star (1995, Nobel Prize 2019)'],
+    '0.0527', '4.23 d', '0.46 M\u2643 hot Jupiter', '1,250 K', 'Hot Jupiter', 'the first exoplanet found around a Sun-like star (1995, Nobel Prize 2019)', '51 Pegasi · Sun-like star', '50.9 ly', '1995 · radial velocity', '0.46 M\u2643', 'not measured', 'The first exoplanet ever found around a Sun-like star \u2014 a hot Jupiter where theory said none could exist. Its discovery won the 2019 Nobel Prize in Physics.'],
   ['Kepler-138 d', 'ocean', 706, 50, false, { ice: 30, crystal: 5, alloy: 2, bio: 18 }, 175,
-    '0.1288', '23.09 d', '1.51 R\u2295 ocean world', '345 K', 'Ocean world', 'a global ocean world \u2014 water may be a large share of its whole mass (218 ly)'],
+    '0.1288', '23.09 d', '1.51 R\u2295 ocean world', '345 K', 'Ocean world', 'a global ocean world \u2014 water may be a large share of its whole mass (218 ly)', 'Kepler-138 · red dwarf', '218 ly', '2014 · transit (Kepler)', '2.1 M\u2295', '0.92 g', 'A global ocean world. Hubble and Spitzer data point to a deep water layer \u2014 water may account for a large share of the entire planet\u2019s mass.'],
   ['Kepler-186f', 'verdant', 943, 44, false, { ice: 14, crystal: 4, alloy: 3, bio: 22 }, 185,
-    '0.432', '130 d', '1.17 R\u2295 Earth-size', '208 K', 'Habitable zone', 'the first Earth-size planet found in another star\u2019s habitable zone'],
+    '0.432', '130 d', '1.17 R\u2295 Earth-size', '208 K', 'Habitable zone', 'the first Earth-size planet found in another star\u2019s habitable zone', 'Kepler-186 · red dwarf', '\u2248580 ly', '2014 · transit (Kepler)', 'not measured (\u22481.4 M\u2295 est.)', 'not measured', 'The first Earth-size planet found in another star\u2019s habitable zone. Its dim red sun would hang like a permanent red noon in its sky.'],
   ['Kepler-16b', 'desert', 1077, 62, true, { ice: 16, crystal: 12, alloy: 8, bio: 0 }, 190,
-    '0.705', '229 d', '0.75 R\u2643 circumbinary', '200 K', 'Two suns', 'it orbits two stars \u2014 its sunsets are double, a real Tatooine'],
+    '0.705', '229 d', '0.75 R\u2643 circumbinary', '200 K', 'Two suns', 'it orbits two stars \u2014 its sunsets are double, a real Tatooine', 'Kepler-16 A+B · two stars', '\u2248245 ly', '2011 · transit (Kepler)', '0.33 M\u2643', '\u22481.5 g', 'A Saturn-size world orbiting two suns. Stand on it and the sunset is double \u2014 a real Tatooine, found by watching two stars eclipse each other.'],
   ['Kepler-452b', 'verdant', 1218, 44, false, { ice: 10, crystal: 7, alloy: 5, bio: 28 }, 200,
-    '1.046', '385 d', '1.63 R\u2295 super-Earth', '265 K', 'Habitable zone', 'Earth\u2019s older cousin \u2014 1,400 ly away, around a star 1.5 billion years older than the Sun'],
+    '1.046', '385 d', '1.63 R\u2295 super-Earth', '265 K', 'Habitable zone', 'Earth\u2019s older cousin \u2014 1,400 ly away, around a star 1.5 billion years older than the Sun', 'Kepler-452 · Sun-like star', '\u22481,400 ly', '2015 · transit (Kepler)', 'not measured (\u22485 M\u2295 est.)', 'not measured', 'Earth\u2019s older cousin: a super-Earth in the habitable zone of a near-twin of our Sun, in a system about 1.5 billion years older than our own.'],
   ['OGLE-2016-BLG-1195Lb', 'ice', 1330, 38, true, { ice: 38, crystal: 6, alloy: 2, bio: 0 }, 195,
-    '1.16', '\u22481,634 d (est.)', '1.43 M\u2295 ice Earth', 'deep freeze', 'Ice world', 'an Earth-mass ice planet found by microlensing, 12,750 ly away around an ultracool dwarf'],
+    '1.16', '\u22481,634 d (est.)', '1.43 M\u2295 ice Earth', 'deep freeze', 'Ice world', 'an Earth-mass ice planet found by microlensing, 12,750 ly away around an ultracool dwarf', 'OGLE-2016-BLG-1195L · ultracool dwarf', '12,750 ly', '2017 · microlensing (OGLE + Spitzer)', '1.43 M\u2295', '\u22481.17 g', 'An Earth-mass ice planet found by microlensing \u2014 its star\u2019s gravity briefly magnified a background star and betrayed it. A frozen world far beyond its snow line.'],
 ];
 
 const state = {
@@ -90,7 +90,11 @@ const camera = { x: 0, y: 0 };
 const worlds = WORLD_DEFS.map((d, i) => ({
   name: d[0], biome: d[1], orbitR: d[2], radius: d[3], hasFragment: d[4],
   yields: d[5], scienceValue: d[6],
-  au: d[7], period: d[8], size: d[9], temp: d[10], kind: d[11], fact: d[12], tintSky: d[13] || null,
+  au: d[7], period: d[8], size: d[9], temp: d[10], kind: d[11], fact: d[12],
+  tintSky: Array.isArray(d[13]) ? d[13] : null,
+  host: d[Array.isArray(d[13]) ? 14 : 13], ly: d[Array.isArray(d[13]) ? 15 : 14],
+  disc: d[Array.isArray(d[13]) ? 16 : 15], mass: d[Array.isArray(d[13]) ? 17 : 16],
+  grav: d[Array.isArray(d[13]) ? 18 : 17], desc: d[Array.isArray(d[13]) ? 19 : 18],
   angle: (i / WORLD_DEFS.length) * TAU + i * 1.37,
   speed: 0.055 / Math.sqrt(d[2] / 442),
   x: 0, y: 0,
@@ -730,7 +734,8 @@ function syncHUD() {
          <tr><td>Bio — science</td><td>${y.bio} <span class="unit">units</span></td></tr>`
       : `<tr><td>Ice — fuel</td><td>?</td></tr><tr><td>Crystal — cr</td><td>?</td></tr>
          <tr><td>Alloy — hull</td><td>?</td></tr><tr><td>Bio — science</td><td>?</td></tr>`;
-    $('w-stats').textContent = `${w.au} AU · year ${w.period} · Teq ${w.temp} · ${w.fact}${w.harvested ? ' · harvested' : ''}`;
+    $('w-stats').textContent = `${w.au} AU · year ${w.period} · Teq ${w.temp} · ${w.size}${w.harvested ? ' · harvested' : ''}`;
+    $('w-fact').textContent = w.fact;
     const inR = d < scanRange(w);
     let action = 'Out of scanner range', key = 'E';
     if (inR && !w.scanned) action = state.scanProgress > 0 ? `Scanning… ${Math.floor(state.scanProgress * 100)}%` : 'Hold E to Scan — in scanner range';
@@ -741,6 +746,26 @@ function syncHUD() {
   }
   const mc = $('chart'); drawChart(mc.getContext('2d'), mc.width, mc.height, false);
 }
+
+
+// ---------- world dossier ----------
+function openDossier(w) {
+  showModal('dossier-modal');
+  $('d-title').textContent = w.name;
+  $('d-sub').textContent = `${w.kind.toUpperCase()} · ORBITS ${w.host.toUpperCase()}`;
+  const rows = [
+    ['Host star', w.host], ['Distance from Earth', w.ly], ['Discovered', w.disc],
+    ['Mass', w.mass], ['Size', w.size], ['Surface gravity', w.grav],
+    ['Orbit', `${w.au} AU`], ['Year length', w.period], ['Equilibrium temp.', w.temp],
+  ];
+  $('d-grid').innerHTML = rows.map(r => `<div class="drow"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  $('d-desc').textContent = w.desc;
+  $('d-yields').textContent = w.scanned
+    ? 'Survey yields — ' + Object.entries(w.yields).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${v}`).join(' · ')
+    : 'Survey yields unknown — scan this world (hold E alongside) to reveal them.';
+}
+$('w-dossier-btn').addEventListener('click', () => { const w = nearestWorld().world; if (w) openDossier(w); });
+$('d-close').addEventListener('click', () => hideModals());
 
 // ---------- modals & input ----------
 function showModal(id) {
@@ -754,13 +779,15 @@ function openChart() {
   showModal('chart-modal');
   const bc = $('bigchart'); drawChart(bc.getContext('2d'), bc.width, bc.height, true);
   $('chart-modal-sub').textContent = `THE SHATTERED DEEP · ${Math.round(chartedCount() / 11 * 100)}% CHARTED`;
-  $('chart-modal-list').textContent = worlds.map(w => `${w.name} — ${BIOMES[w.biome].label}${w.scanned ? ' ✓' : ''}${w.hasFragment && !w.fragmentTaken ? ' ✦' : ''}`).join(' · ');
+  $('chart-modal-list').innerHTML = worlds.map((w, i) => `<span class="dlink" data-i="${i}">${w.name}</span> — ${BIOMES[w.biome].label}${w.scanned ? ' ✓' : ''}${w.hasFragment && !w.fragmentTaken ? ' ✦' : ''}`).join(' · ');
+  document.querySelectorAll('.dlink').forEach(el => el.addEventListener('click', () => { $('chart-modal').classList.add('hidden'); openDossier(worlds[+el.dataset.i]); }));
 }
 
 addEventListener('keydown', e => {
   state.keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'KeyM' && state.started && !state.over) state.chartOpen ? hideModals() : openChart();
+  if (e.code === 'KeyV' && state.started && !state.over) { const w = nearestWorld().world; if (w) openDossier(w); }
   if (e.code === 'Enter' && !state.started) launch();
 });
 addEventListener('keyup', e => { state.keys[e.code] = false; });
@@ -832,6 +859,9 @@ if (shot) {
   } else if (shot === 'chart') {
     ship.x = target.x - 300; ship.y = target.y + 200; camera.x = ship.x; camera.y = ship.y;
     openChart();
+  } else if (shot === 'dossier') {
+    seedMidGame();
+    openDossier(worlds.find(w => w.name === 'Kepler-16b'));
   } else if (shot === 'beacon') {
     state.fragments = 4; state.score = 9241; state.science = 1180; state.day = 118;
     for (const w of worlds) w.scanned = true;

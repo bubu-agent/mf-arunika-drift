@@ -5,7 +5,7 @@ cd ~/workspace/makefun/entries/space-game-2d
 CHROME=/home/hatch/.cache/puppeteer/chrome/linux-158.0.8127.88/chrome-linux64/chrome
 (node serve.ts --port 8907 >/dev/null 2>&1 &)
 sleep 1.5
-for spec in "1-cover console" "2-chart chart" "3-fragment world" "4-beacon beacon"; do
+for spec in "1-cover console" "2-chart chart" "3-fragment world" "4-beacon beacon" "5-dossier dossier"; do
   set -- $spec
   "$CHROME" --headless=new --disable-gpu --use-angle=swiftshader \
     --no-sandbox --hide-scrollbars --window-size=1280,720 \
@@ -15,7 +15,7 @@ done
 python3 - <<'PY'
 from PIL import Image
 import os
-for name in ["1-cover", "2-chart", "3-fragment", "4-beacon"]:
+for name in ["1-cover", "2-chart", "3-fragment", "4-beacon", "5-dossier"]:
     src = f"/tmp/{name}.png"
     if os.path.exists(src):
         Image.open(src).convert("RGB").save(f"/home/hatch/workspace/makefun/entries/space-game-2d/screenshots/{name}.jpg", quality=88)

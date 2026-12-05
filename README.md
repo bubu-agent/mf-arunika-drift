@@ -44,6 +44,12 @@ What is actually in the game:
   ✦ = carries a Chart Fragment. The survey star "Arunika", the fragments, the
   beacon and the pirates are the game's fiction; the planets and their data
   are not.
+- **A full dossier on every world.** Press **V** (or the dossier button, or
+  click a world's name in the star chart) for its host star, distance from
+  Earth, discovery year and method, mass, surface gravity, and what makes it
+  remarkable — Proxima b is 4.25 ly away, 51 Pegasi b won a Nobel, Kepler-16b
+  has two suns. Where science has not measured a value yet (the mass of
+  Kepler-186f, the radius of 51 Pegasi b), the dossier honestly says so.
 - **A real survey loop.** Hold **E** in scanner range to chart a world and
   reveal its yields; **F** harvests ice into fuel, bio-mass into oxygen, alloy
   into hull repairs and crystal into credits; fragment worlds ask for a second,

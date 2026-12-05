@@ -57,6 +57,8 @@
     <div class="w-tags" id="w-tags"></div>
     <table class="yields" id="w-yields"></table>
     <div class="w-stats" id="w-stats"></div>
+    <div class="w-fact" id="w-fact"></div>
+    <button class="w-dossier" id="w-dossier-btn">&#9432; FULL DOSSIER &mdash; press V</button>
     <div class="w-action" id="w-action"><span class="key">E</span><span id="w-action-t">Hold E to Scan</span><span id="w-action-r" style="float:right">in scanner range</span></div>
   </section>
 
@@ -127,6 +129,15 @@
     <canvas id="bigchart" width="568" height="340"></canvas>
     <div class="fineprint" id="chart-modal-list"></div>
     <button class="cta" id="btn-close-chart">Close Chart</button>
+  </div>
+
+  <div class="modal hidden" id="dossier-modal">
+    <h2><span class="star">&#10022;</span> <span id="d-title">Kepler-16b</span></h2>
+    <div class="m-sub" id="d-sub">TWO SUNS</div>
+    <div id="d-grid"></div>
+    <p id="d-desc"></p>
+    <div class="fineprint" id="d-yields"></div>
+    <button class="cta" id="d-close">Close Dossier</button>
   </div>
 
   <div class="modal hidden" id="end-modal">
