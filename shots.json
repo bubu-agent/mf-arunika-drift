@@ -14,9 +14,5 @@
   {
     "name": "4-beacon.jpg",
     "query": "?shot=beacon"
-  },
-  {
-    "name": "5-dossier.jpg",
-    "query": "?shot=dossier"
   }
 ]
